@@ -23,8 +23,14 @@ before(async () => {
 });
 after(() => { server?.kill(); });
 
+let cookie = '';
+function saveCookie(res: Response) {
+  const set = res.headers.get('set-cookie');
+  if (set) cookie = set.split(';')[0];
+}
 async function get(path: string) {
-  const res = await fetch(base + path, { redirect: 'manual' });
+  const res = await fetch(base + path, { redirect: 'manual', headers: cookie ? { Cookie: cookie } : {} });
+  saveCookie(res);
   return { status: res.status, html: await res.text(), location: res.headers.get('location') };
 }
 async function post(path: string, data: Record<string, string | string[]> = {}) {
@@ -35,8 +41,9 @@ async function post(path: string, data: Record<string, string | string[]> = {}) 
   }
   const res = await fetch(base + path, {
     method: 'POST', body, redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: base, ...(cookie ? { Cookie: cookie } : {}) },
   });
+  saveCookie(res);
   return { status: res.status, html: await res.text(), location: res.headers.get('location') };
 }
 function formFields(html: string, action: string, index = 0) {
@@ -79,6 +86,10 @@ test('V5 首页双入口、全局导航与空状态', async () => {
   assert.match(profile.html, /这里还没有职业证据/);
   assert.match(profile.html, /＋ 补录经历/);
   assert.match(profile.html, /href="\/pdf"/);
+
+  const health = await get('/healthz');
+  assert.equal(health.status, 200);
+  assert.equal(health.html, 'ok');
 });
 
 test('职业探索：经历输入 → 方向地图 → AI 访谈 → 候选确认 → 档案', async () => {
@@ -329,8 +340,9 @@ test('PDF 导入：逐页核对、失败保留编辑文本、确认后写入档�
   const pdfBytes = minimalPdf('Activity budget and invoice check');
   const upload = await fetch(base + '/pdf/upload', {
     method: 'POST', body: pdfBytes, redirect: 'manual',
-    headers: { 'Content-Type': 'application/pdf', 'X-File-Name': encodeURIComponent('resume-demo.pdf'), Origin: base },
+    headers: { 'Content-Type': 'application/pdf', 'X-File-Name': encodeURIComponent('resume-demo.pdf'), Origin: base, Cookie: cookie },
   });
+  saveCookie(upload);
   assert.equal(upload.status, 200);
   assert.equal(await upload.text(), 'ok');
 
@@ -360,4 +372,39 @@ test('PDF 导入：逐页核对、失败保留编辑文本、确认后写入档�
   const stale = await get('/job');
   assert.match(stale.html, /匹配待更新。/);
   assert.doesNotMatch(stale.html, /data-req="0"/);
+});
+
+test('多访客会话隔离：不同 cookie 的经历、证据与档案互不干扰', async () => {
+  const cookieA = cookie;
+  assert.ok(cookieA, '前序流程应已获得会话 cookie');
+  cookie = '';
+  const empty = await get('/profile');
+  const cookieB = cookie;
+  assert.ok(cookieB && cookieB !== cookieA, '应为新访客分配独立会话 cookie');
+  assert.match(empty.html, /这里还没有职业证据/);
+
+  const added = await post('/add', { fact: '另一访客补录的专属经历' });
+  assert.equal(added.status, 303);
+  const bPending = await get('/profile');
+  assert.match(bPending.html, /另一访客补录的专属经历/);
+  const confirm = formFields(bPending.html, '/confirm');
+  const confirmed = await post('/confirm', { id: confirm.id, version: confirm.version });
+  assert.equal(confirmed.status, 303);
+  const bDone = await get('/profile');
+  assert.match(bDone.html, /✓ 已确认/);
+  assert.match(bDone.html, /另一访客补录的专属经历/);
+
+  // 访客 A 的档案、岗位状态不受 B 影响
+  cookie = cookieA;
+  const aProfile = await get('/profile');
+  assert.match(aProfile.html, /Edited budget text for import/);
+  assert.doesNotMatch(aProfile.html, /另一访客补录的专属经历/);
+  const aJob = await get('/job');
+  assert.match(aJob.html, /匹配待更新。/);
+
+  cookie = '';
+  const fresh = await get('/profile');
+  assert.match(fresh.html, /这里还没有职业证据/);
+  assert.doesNotMatch(fresh.html, /另一访客补录的专属经历/);
+  cookie = cookieA;
 });

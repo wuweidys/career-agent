@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: career-agent
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/web.ts
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.4
+      - key: CAREER_AGENT_SESSION_MINUTES
+        value: "120"
+      - key: CAREER_AGENT_MAX_SESSIONS
+        value: "200"

@@ -1,5 +1,7 @@
 import { readPdf } from './pdf.ts';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { EvidenceStore, openDatabase } from './store.ts';
@@ -18,33 +20,106 @@ if (real && !process.env.DASHSCOPE_API_KEY?.trim()) {
 }
 const data = new URL('../data/', import.meta.url);
 if (real || save) mkdirSync(data, {recursive:true});
-const store = new EvidenceStore(openDatabase(save ? fileURLToPath(new URL('web.sqlite', data)) : ':memory:'),
-  {user: 'local-browser', session: 'practice'});
+const db = openDatabase(save ? fileURLToPath(new URL('web.sqlite', data)) : ':memory:');
+db.exec('CREATE TABLE IF NOT EXISTS story_links(evidence_id INTEGER PRIMARY KEY, story TEXT NOT NULL)');
 const jobModel = real
   ? qwenModel(process.env.DASHSCOPE_API_KEY!, openDatabase(fileURLToPath(new URL('model-usage.sqlite', data))))
   : mockJob;
-const port = Number(process.env.CAREER_AGENT_PORT ?? '4318');
-if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('CAREER_AGENT_PORT 须为 1024 至 65535 的整数');
-const origin = `http://127.0.0.1:${port}`;
-let job: JobInterview | null = null;
-// 两条路线共用同一个访谈对象：explore = 从方向进入；job = 从 JD 岗位匹配进入。
-let mode: 'explore' | 'job' = 'explore';
-let jobDraft = { jd: '', experience: '' };
-let directionTitle = '';
-let transcript: {question:string;answer:string}[] = [];
-let exploration: {experience:string; cards: Awaited<ReturnType<typeof exploreCareers>>} | null = null;
-// 当前岗位/方向访谈里由用户确认的证据卡（仅用于“本轮职业证据”展示）。
-let interviewCardIds: number[] = [];
-// 简历核对失败时保留用户刚输入的文本，避免整页重渲染后丢失。
-let resumeEditAttempt: {id:number; text:string} | null = null;
-// /job/start 在新建岗位前失败时，错误页仍展示输入表单与已填草稿。
-let jobEntryError = false;
-// PDF 确认失败时保留用户刚编辑的页面文本。
-let pdfEdits: Map<number, string> | null = null;
+const port = Number(process.env.CAREER_AGENT_PORT ?? process.env.PORT ?? '4318');
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('端口须为 1024 至 65535 的整数');
+// 本地默认只监听 127.0.0.1；部署到免费平台（平台注入 PORT）时监听 0.0.0.0。
+const bindHost = process.env.CAREER_AGENT_HOST?.trim()
+  || (process.env.PORT && !process.env.CAREER_AGENT_PORT ? '0.0.0.0' : '127.0.0.1');
+const configuredOrigin = process.env.CAREER_AGENT_ORIGIN?.trim().replace(/\/+$/, '');
+const sessionTtlMs = Math.max(1, Number(process.env.CAREER_AGENT_SESSION_MINUTES ?? '120')) * 60_000;
+const maxSessions = Math.max(1, Number(process.env.CAREER_AGENT_MAX_SESSIONS ?? '200'));
+const localOrigin = `http://127.0.0.1:${port}`;
 
-store.db.exec('CREATE TABLE IF NOT EXISTS story_links(evidence_id INTEGER PRIMARY KEY, story TEXT NOT NULL)');
-let running = false;
-let imported: {token:string; name:string; pages:string[]} | null = null;
+// 每个访客（浏览器 cookie）拥有独立会话：访谈进度、简历草稿和职业档案互不干扰。
+type Session = {
+  id: string;
+  store: EvidenceStore;
+  job: JobInterview | null;
+  // 两条路线共用同一个访谈对象：explore = 从方向进入；job = 从 JD 岗位匹配进入。
+  mode: 'explore' | 'job';
+  jobDraft: { jd: string; experience: string };
+  directionTitle: string;
+  transcript: {question:string;answer:string}[];
+  exploration: {experience:string; cards: Awaited<ReturnType<typeof exploreCareers>>} | null;
+  // 当前岗位/方向访谈里由用户确认的证据卡（仅用于“本轮职业证据”展示）。
+  interviewCardIds: number[];
+  // 简历核对失败时保留用户刚输入的文本，避免整页重渲染后丢失。
+  resumeEditAttempt: {id:number; text:string} | null;
+  // /job/start 在新建岗位前失败时，错误页仍展示输入表单与已填草稿。
+  jobEntryError: boolean;
+  // PDF 确认失败时保留用户刚编辑的页面文本。
+  pdfEdits: Map<number, string> | null;
+  running: boolean;
+  imported: {token:string; name:string; pages:string[]} | null;
+  lastSeen: number;
+};
+const sessions = new Map<string, Session>();
+const als = new AsyncLocalStorage<Session>();
+function ss(): Session {
+  const session = als.getStore();
+  if (!session) throw new Error('会话未初始化');
+  return session;
+}
+function newSession(id: string): Session {
+  return {
+    id, store: new EvidenceStore(db, { user: `session:${id}`, session: 'practice' }),
+    job: null, mode: 'explore', jobDraft: { jd: '', experience: '' }, directionTitle: '',
+    transcript: [], exploration: null, interviewCardIds: [], resumeEditAttempt: null,
+    jobEntryError: false, pdfEdits: null, running: false, imported: null, lastSeen: Date.now(),
+  };
+}
+function sweepSessions() {
+  const now = Date.now();
+  for (const [id, session] of sessions) {
+    if (now - session.lastSeen > sessionTtlMs) sessions.delete(id);
+  }
+  if (sessions.size >= maxSessions) {
+    const oldest = [...sessions.values()].sort((a, b) => a.lastSeen - b.lastSeen);
+    while (sessions.size >= maxSessions && oldest.length) sessions.delete(oldest.shift()!.id);
+  }
+}
+const COOKIE_NAME = 'ca_sid';
+function parseCookies(header: string | undefined) {
+  const cookies: Record<string, string> = {};
+  for (const part of (header ?? '').split(';')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    try { cookies[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim()); }
+    catch { /* 忽略无法解码的 cookie */ }
+  }
+  return cookies;
+}
+function requestProto(req: IncomingMessage) {
+  const forwarded = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim();
+  return forwarded === 'https' ? 'https' : 'http';
+}
+function requestOrigin(req: IncomingMessage) {
+  return configuredOrigin || `${requestProto(req)}://${req.headers.host ?? ''}`;
+}
+function ensureSession(req: IncomingMessage, res: ServerResponse): Session {
+  const sid = parseCookies(req.headers.cookie)[COOKIE_NAME];
+  let session = sid ? sessions.get(sid) : undefined;
+  if (session && Date.now() - session.lastSeen > sessionTtlMs) {
+    sessions.delete(session.id);
+    session = undefined;
+  }
+  if (!session) {
+    sweepSessions();
+    const id = randomUUID();
+    session = newSession(id);
+    sessions.set(id, session);
+    const secure = requestProto(req) === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.max(60, Math.round(sessionTtlMs / 1000))}${secure}`);
+  }
+  session.lastSeen = Date.now();
+  return session;
+}
+setInterval(sweepSessions, 5 * 60_000).unref();
 const labels: Record<string, string> = {
   pending: '待确认', confirmed: '已确认', rejected: '已拒绝', superseded: '已被新版替代', deleted: '已撤回',
 };
@@ -61,6 +136,7 @@ function escape(value: unknown) {
   })[char]!);
 }
 function form(action: string, content: string, id = 0, version = 0, attrs = '') {
+  const { job } = ss();
   return `<form method="post" action="/${action}"${attrs}>
     <input type="hidden" name="id" value="${id}"><input type="hidden" name="version" value="${version}">
     ${job ? `<input type="hidden" name="turn" value="${escape(job.questionToken)}">` : ''}
@@ -70,6 +146,7 @@ function uploadLabel(label = '上传 PDF 并核对内容 →') {
   return `<label class="upload-btn">${label}<input type="file" accept=".pdf,application/pdf" onchange="uploadPDF(this)"></label>`;
 }
 function stateFor(path: string) {
+  const { mode } = ss();
   if (path === '/pdf/confirm') return '/pdf';
   if (path.startsWith('/interview/')) return mode === 'job' ? '/job' : '/interview';
   if (path.startsWith('/resume')) return '/resume';
@@ -135,9 +212,10 @@ function page(error = '', input = '', section = '/home', view = '') {
   else if (section === '/pdf') body = renderPdf();
   else body = renderProfile(input);
   const html = layout(body, error, section);
-  resumeEditAttempt = null;
-  jobEntryError = false;
-  pdfEdits = null;
+  const session = ss();
+  session.resumeEditAttempt = null;
+  session.jobEntryError = false;
+  session.pdfEdits = null;
   return html;
 }
 
@@ -177,6 +255,7 @@ function exploreEntryForm(text: string) {
   </form>`;
 }
 function renderExplore(input: string) {
+  const { job, mode, exploration } = ss();
   if (!exploration) {
     return `<a class="crumb" href="/">← 返回首页</a>
     <div class="steps"><b>01 输入经历</b><span class="arrow">›</span>02 发现方向<span class="arrow">›</span>03 AI 访谈<span class="arrow">›</span>04 确认证据</div>
@@ -230,16 +309,19 @@ function answerOptions(focus: string) {
   return ['我整理过相关资料', '我联系过参与人员', '我跟进过执行进度'];
 }
 function askedCount() {
+  const { job } = ss();
   return job ? [...job.asked.values()].reduce((a, b) => a + b, 0) : 0;
 }
 function askableNow() {
+  const { job } = ss();
   if (!job || !job.matchCurrent || job.question || job.pendingIds.length || job.stopped) return false;
   if (askedCount() >= 5) return false;
   return job.matches.some(({ requirement, state }) => state === 'needs_exploration'
-    && !job!.skipped.has(requirement.id) && !job!.denied.has(requirement.id)
-    && (job!.asked.get(requirement.id) ?? 0) === 0);
+    && !job.skipped.has(requirement.id) && !job.denied.has(requirement.id)
+    && (job.asked.get(requirement.id) ?? 0) === 0);
 }
 function bubblesHTML() {
+  const { job, transcript } = ss();
   let html = transcript.map(turn => `<div class="bubble ai">${escape(turn.question)}</div><div class="bubble me">${escape(turn.answer)}</div>`).join('');
   if (job?.question) html += `<div class="bubble ai">${escape(job.question.text)}</div>`;
   return html;
@@ -248,6 +330,7 @@ function refreshNotice(extra: string) {
   return `<div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> ${extra}</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-keep data-loading="正在重新计算匹配…"')}</div>`;
 }
 function answerBlockHTML(input: string) {
+  const { job } = ss();
   if (!job?.question) return '';
   const options = answerOptions(job.jd);
   return `${form('interview/answer', `<p class="label" style="margin-top:0">哪些事情是你亲自做过的？</p>
@@ -264,6 +347,7 @@ function answerBlockHTML(input: string) {
   </div>`;
 }
 function pendingCardsHTML() {
+  const { job, store } = ss();
   if (!job) return '';
   return job.pendingIds.map(id => {
     const c = store.card(id);
@@ -279,6 +363,7 @@ function pendingCardsHTML() {
   }).join('');
 }
 function interviewControlsHTML(askLabel: string, input: string, intro: string, noAskNote: string) {
+  const { job } = ss();
   if (!job) return '';
   let html = '';
   if (job.question) html += answerBlockHTML(input);
@@ -296,6 +381,7 @@ function interviewControlsHTML(askLabel: string, input: string, intro: string, n
   return `<div class="notice">${noAskNote}</div>`;
 }
 function interviewEvidenceAside() {
+  const { job, store, interviewCardIds } = ss();
   const pending = job ? job.pendingIds.map(id => store.card(id)) : [];
   const confirmed = interviewCardIds
     .map(id => { try { return store.card(id); } catch { return null; } })
@@ -307,6 +393,7 @@ function interviewEvidenceAside() {
   return blocks.length ? blocks.join('') : '<div class="evidence empty-evidence"><p class="muted" style="margin:0">尚无本轮已确认证据</p><div class="tiny">确认后的证据会显示在这里。</div></div>';
 }
 function renderInterview(input = '') {
+  const { job, directionTitle } = ss();
   const crumb = '<a class="crumb" href="/explore">← 返回职业可能性地图</a>';
   if (!job) {
     return `${crumb}<p class="eyebrow">EXPERIENCE INTERVIEW</p><h1 class="h1">经历访谈</h1>
@@ -339,6 +426,7 @@ function renderInterview(input = '') {
 
 // ---------- JD 目标模式 ----------
 function jobStartAttrs() {
+  const { job, mode } = ss();
   if (!job) return ' data-loading="正在分析岗位要求并匹配你的证据…"';
   const title = mode === 'job' ? '重新开始岗位匹配？' : '开始目标岗位匹配？';
   const text = mode === 'job'
@@ -347,6 +435,7 @@ function jobStartAttrs() {
   return ` data-confirm-title="${title}" data-confirm-text="${escape(text)}" data-loading="正在分析岗位要求并匹配你的证据…"`;
 }
 function renderJobEntry(view: string) {
+  const { job, jobDraft, store } = ss();
   const values = view === 'edit' && job ? { jd: job.jd, experience: job.experience } : jobDraft;
   const confirmedCount = store.list().filter(card => card.status === 'confirmed').length;
   return `${view === 'edit' ? '<a class="crumb" href="/job">← 返回岗位匹配报告</a>' : '<a class="crumb" href="/">← 返回首页</a>'}
@@ -370,6 +459,7 @@ function renderJobEntry(view: string) {
   </div>`;
 }
 function renderJobMatch(view = '') {
+  const { job, mode, store } = ss();
   if (view === 'edit') return renderJobEntry(mode === 'job' && job ? 'edit' : 'entry');
   if (view === 'entry' || mode !== 'job' || !job) return renderJobEntry('entry');
   const required = job.requirements;
@@ -435,6 +525,7 @@ function renderJobMatch(view = '') {
 
 // ---------- 简历工作台 ----------
 function renderResume() {
+  const { job, mode, store, resumeEditAttempt } = ss();
   const crumb = '<a class="crumb" href="/job">← 返回岗位匹配</a>';
   const head = `<p class="eyebrow">RESUME BULLET STUDIO</p><h1 class="h1">按岗位整理已确认事实</h1>
   <p class="lead">这些是有证据来源的简历要点草稿，你可以编辑后重新核对，再复制到自己的简历中。</p>`;
@@ -495,6 +586,7 @@ function renderResume() {
 
 // ---------- 职业档案 ----------
 function profileGroups(cards: ReturnType<EvidenceStore['list']>) {
+  const { store } = ss();
   const groups = new Map<string, ReturnType<EvidenceStore['list']>>();
   for (const card of cards) {
     const root = cards.find(c => c.evidence_id === card.evidence_id && c.version === 1);
@@ -505,6 +597,7 @@ function profileGroups(cards: ReturnType<EvidenceStore['list']>) {
   return [...groups] as [string, ReturnType<EvidenceStore['list']>][];
 }
 function evidenceCard(c: ReturnType<EvidenceStore['card']>) {
+  const { job, mode } = ss();
   const pillClass = c.status === 'pending' ? 'amber' : c.status === 'confirmed' ? '' : c.status === 'deleted' ? 'danger' : 'gray';
   const interviewPending = Boolean(job && job.pendingIds.includes(c.id));
   return `<article class="evidence" id="ev-${c.id}-${c.version}">
@@ -521,6 +614,7 @@ function evidenceCard(c: ReturnType<EvidenceStore['card']>) {
   </article>`;
 }
 function renderProfile(input = '') {
+  const { store } = ss();
   const cards = store.list();
   const confirmedCount = cards.filter(c => c.status === 'confirmed').length;
   const groups = profileGroups(cards);
@@ -570,6 +664,7 @@ function renderProfile(input = '') {
 
 // ---------- PDF 导入 ----------
 function renderPdf() {
+  const { imported, pdfEdits } = ss();
   const crumb = '<a class="crumb" href="/profile">← 返回职业档案</a>';
   const head = `<p class="eyebrow">PDF EVIDENCE IMPORT</p><h1 class="h1">核对简历中的真实内容</h1>
   <p class="lead">上传文本型 PDF，逐页核对提取内容；只有你勾选并确认的页面才会成为职业证据。</p>`;
@@ -599,6 +694,7 @@ function renderPdf() {
 
 // ---------- 访谈操作 ----------
 async function handleJob(url: string, fields: URLSearchParams, fact: string, id: number, version: number) {
+  const { job, store, transcript, interviewCardIds } = ss();
   if (!job) throw new Error('请先填写岗位描述与经历');
   switch (url) {
     case '/interview/ask': await job.ask(); break;
@@ -627,14 +723,18 @@ async function handleJob(url: string, fields: URLSearchParams, fact: string, id:
   }
 }
 
-createServer(async (req, res) => {
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
+  const session = ss();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  if (req.headers.host !== new URL(origin).host) {
-    res.writeHead(403).end();
-    return;
-  }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
   if (req.method === 'GET') {
+    if (req.url === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('ok');
+      return;
+    }
     if (req.url === '/portfolio') {
       try { res.end(readFileSync(fileURLToPath(new URL('../portfolio.html', import.meta.url)), 'utf8')); }
       catch { res.writeHead(404).end('作品集页面未找到'); }
@@ -645,29 +745,30 @@ createServer(async (req, res) => {
       catch { res.writeHead(404).end(); }
       return;
     }
-    if (req.url === '/interview' && mode === 'job' && job) { res.writeHead(303, { Location: '/job' }).end(); return; }
+    if (req.url === '/interview' && session.mode === 'job' && session.job) { res.writeHead(303, { Location: '/job' }).end(); return; }
     if (req.url === '/') { res.end(page('', '', '/home')); return; }
     if (req.url === '/explore') { res.end(page('', '', '/explore')); return; }
     if (req.url === '/job') { res.end(page('', '', '/job')); return; }
-    if (req.url === '/job/edit') { res.end(page('', '', '/job', mode === 'job' && job ? 'edit' : 'entry')); return; }
+    if (req.url === '/job/edit') { res.end(page('', '', '/job', session.mode === 'job' && session.job ? 'edit' : 'entry')); return; }
     if (req.url === '/interview') { res.end(page('', '', '/interview')); return; }
     if (req.url === '/resume') { res.end(page('', '', '/resume')); return; }
     if (req.url === '/profile') { res.end(page('', '', '/profile')); return; }
     if (req.url === '/pdf') { res.end(page('', '', '/pdf')); return; }
   }
-  if (req.method !== 'POST' || req.headers.origin !== origin) {
+  // 仅接受来自本站页面的表单提交（Origin 必须与当前站点一致）。
+  if (req.method !== 'POST' || req.headers.origin !== requestOrigin(req)) {
     res.writeHead(403).end();
     return;
   }
-  if (running) {
+  if (session.running) {
     if (req.url === '/pdf/upload') res.writeHead(409, { 'Content-Type': 'text/plain; charset=utf-8' }).end('上一项操作正在处理，请稍后重试。');
     else res.writeHead(409).end(page('上一项操作正在处理，请稍后重试。', '', stateFor(req.url ?? '')));
     return;
   }
-  running = true;
-  resumeEditAttempt = null;
-  jobEntryError = false;
-  pdfEdits = null;
+  session.running = true;
+  session.resumeEditAttempt = null;
+  session.jobEntryError = false;
+  session.pdfEdits = null;
   let fact = '';
   const jobAction = req.url?.startsWith('/interview/') ?? false;
   const exploreAction = req.url?.startsWith('/explore/') ?? false;
@@ -678,7 +779,7 @@ createServer(async (req, res) => {
         for await (const chunk of req) { size += chunk.length; if (size > 10485760) throw Error('文件超过 10 MB'); chunks.push(chunk); }
         const name = decodeURIComponent(String(req.headers['x-file-name'] || 'resume.pdf'));
         const pages = await readPdf(Buffer.concat(chunks));
-        imported = { name, token: crypto.randomUUID(), pages }; res.end('ok');
+        session.imported = { name, token: randomUUID(), pages }; res.end('ok');
       } catch (e) { res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end(e instanceof Error ? e.message : 'PDF 解析失败'); }
       return;
     }
@@ -690,47 +791,48 @@ createServer(async (req, res) => {
     }
     const fields = new URLSearchParams(body);
     fact = fields.get('fact')?.trim() ?? '';
-    if (req.url === '/interview/answer' && job) {
+    if (req.url === '/interview/answer' && session.job) {
       const choices = fields.getAll('choice');
-      if (choices.some(c => !answerOptions(job!.jd).includes(c))) throw Error('请重新选择当前选项');
+      if (choices.some(c => !answerOptions(session.job!.jd).includes(c))) throw Error('请重新选择当前选项');
       fact = [...new Set(choices), fact].filter(Boolean).join('。');
     }
     const id = Number(fields.get('id'));
     const version = Number(fields.get('version'));
     if (req.url === '/pdf/confirm') {
-      if (!imported || fields.get('token') !== imported.token) throw Error('请重新选择文件');
-      pdfEdits = new Map(imported.pages.map((_, i) => [i, fields.get('p' + i) ?? '']));
+      if (!session.imported || fields.get('token') !== session.imported.token) throw Error('请重新选择文件');
+      session.pdfEdits = new Map(session.imported.pages.map((_, i) => [i, fields.get('p' + i) ?? '']));
       const selected = [...new Set(fields.getAll('page').map(Number))];
       if (!selected.length) throw Error('请至少选择一项');
       const rows = selected.map(i => {
         const text = fields.get('p' + i)?.trim();
-        if (!imported!.pages[i] || !text || text.length > 2000) throw Error('每项请保留 1 至 2000 字');
-        return { text, source: imported!.name + ' · 第 ' + (i + 1) + ' 页 · ' + imported!.token + '\n' + imported!.pages[i] };
+        if (!session.imported!.pages[i] || !text || text.length > 2000) throw Error('每项请保留 1 至 2000 字');
+        return { text, source: session.imported!.name + ' · 第 ' + (i + 1) + ' 页 · ' + session.imported!.token + '\n' + session.imported!.pages[i] };
       });
-      store.db.exec('SAVEPOINT pdf_import');
+      session.store.db.exec('SAVEPOINT pdf_import');
       try {
         for (const row of rows) {
-          const m = store.record(row.source + '\n用户确认文本：' + row.text);
-          store.db.prepare("INSERT INTO cards(message_id,evidence_id,version,fact,status) VALUES(?,?,1,?,'confirmed')").run(m, m, row.text);
+          const m = session.store.record(row.source + '\n用户确认文本：' + row.text);
+          session.store.db.prepare("INSERT INTO cards(message_id,evidence_id,version,fact,status) VALUES(?,?,1,?,'confirmed')").run(m, m, row.text);
         }
-        store.db.exec('RELEASE pdf_import');
-      } catch (e) { store.db.exec('ROLLBACK TO pdf_import; RELEASE pdf_import'); throw e; }
-      imported = null; if (job) job.matchCurrent = false; res.writeHead(303, { Location: '/profile' }).end(); return;
+        session.store.db.exec('RELEASE pdf_import');
+      } catch (e) { session.store.db.exec('ROLLBACK TO pdf_import; RELEASE pdf_import'); throw e; }
+      session.imported = null; if (session.job) session.job.matchCurrent = false; res.writeHead(303, { Location: '/profile' }).end(); return;
     }
-    if (job && (['/interview/answer', '/interview/skip', '/interview/deny', '/interview/stop'].includes(req.url ?? ''))
-      && fields.get('turn') !== job.questionToken) throw new Error('岗位或问题已更新，请重新查看');
+    if (session.job && (['/interview/answer', '/interview/skip', '/interview/deny', '/interview/stop'].includes(req.url ?? ''))
+      && fields.get('turn') !== session.job.questionToken) throw new Error('岗位或问题已更新，请重新查看');
     if (exploreAction) {
       if (req.url === '/explore/run') {
         if (real && fields.get('consent') !== 'on') throw new Error('请先授权发送脱敏经历');
-        exploration = { experience: fact, cards: await exploreCareers(jobModel, fact) };
+        session.exploration = { experience: fact, cards: await exploreCareers(jobModel, fact) };
         res.writeHead(303, { Location: '/explore' }).end();
-      } else if (req.url === '/explore/choose' && exploration?.cards[id]) {
-        if (job?.pending != null) throw new Error('请先处理上一张待确认候选');
-        const direction = exploration.cards[id];
-        job = new JobInterview(store, jobModel, direction.focus, exploration.experience);
+      } else if (req.url === '/explore/choose' && session.exploration?.cards[id]) {
+        if (session.job?.pending != null) throw new Error('请先处理上一张待确认候选');
+        const direction = session.exploration.cards[id];
+        const job = new JobInterview(session.store, jobModel, direction.focus, session.exploration.experience);
         job.startDirection(direction.focus);
-        mode = 'explore'; jobDraft = { jd: '', experience: '' };
-        directionTitle = direction.title; transcript = []; interviewCardIds = [];
+        session.job = job;
+        session.mode = 'explore'; session.jobDraft = { jd: '', experience: '' };
+        session.directionTitle = direction.title; session.transcript = []; session.interviewCardIds = [];
         await job.ask();
         res.writeHead(303, { Location: '/interview' }).end();
       } else throw new Error('找不到这个职业方向');
@@ -738,95 +840,96 @@ createServer(async (req, res) => {
     }
     if (jobAction) {
       await handleJob(req.url!, fields, fact, id, version);
-      res.writeHead(303, { Location: mode === 'job' ? '/job' : '/interview' }).end();
+      res.writeHead(303, { Location: session.mode === 'job' ? '/job' : '/interview' }).end();
       return;
     }
     switch (req.url) {
       case '/add':
       case '/revise':
         if (fact.length > 2000) throw new Error('事实请控制在 2,000 字以内');
-        await extractMessage(store, store.record(fact, req.url === '/revise' ? id : null));
+        await extractMessage(session.store, session.store.record(fact, req.url === '/revise' ? id : null));
         break;
       case '/confirm':
       case '/reject':
-        if (job?.pendingIds.includes(id)) throw new Error('请在岗位匹配页面处理访谈候选');
-        store.decide(id, version, req.url === '/confirm' ? 'confirm' : 'reject');
-        if (job && req.url === '/confirm') job.matchCurrent = false;
+        if (session.job?.pendingIds.includes(id)) throw new Error('请在岗位匹配页面处理访谈候选');
+        session.store.decide(id, version, req.url === '/confirm' ? 'confirm' : 'reject');
+        if (session.job && req.url === '/confirm') session.job.matchCurrent = false;
         break;
-      case '/draft': store.draft(id); break;
+      case '/draft': session.store.draft(id); break;
       case '/job/start': {
-        jobEntryError = true;
-        jobDraft = { jd: (fields.get('jd') ?? '').trim(), experience: (fields.get('experience') ?? '').trim() };
+        session.jobEntryError = true;
+        session.jobDraft = { jd: (fields.get('jd') ?? '').trim(), experience: (fields.get('experience') ?? '').trim() };
         if (real && fields.get('consent') !== 'on') throw new Error('请先确认脱敏文本的发送授权');
-        if (!jobDraft.jd) throw new Error('请粘贴目标岗位的 JD');
-        if (jobDraft.jd.length > 2400) throw new Error('岗位描述请控制在 2,400 字以内');
-        if (jobDraft.experience.length > 1800) throw new Error('个人经历请控制在 1,800 字以内');
-        if (job?.pending != null) throw new Error('请先处理当前待确认候选');
-        const experience = (jobDraft.experience || store.list().filter(card => card.status === 'confirmed').map(card => card.fact).join('\n')).slice(0, 1800);
+        if (!session.jobDraft.jd) throw new Error('请粘贴目标岗位的 JD');
+        if (session.jobDraft.jd.length > 2400) throw new Error('岗位描述请控制在 2,400 字以内');
+        if (session.jobDraft.experience.length > 1800) throw new Error('个人经历请控制在 1,800 字以内');
+        if (session.job?.pending != null) throw new Error('请先处理当前待确认候选');
+        const experience = (session.jobDraft.experience || session.store.list().filter(card => card.status === 'confirmed').map(card => card.fact).join('\n')).slice(0, 1800);
         if (!experience.trim()) throw new Error('请写下你的相关经历，或先在职业档案中确认至少一条证据');
-        job = new JobInterview(store, jobModel, jobDraft.jd, experience);
-        mode = 'job'; directionTitle = ''; transcript = []; interviewCardIds = [];
-        jobEntryError = false;
+        const job = new JobInterview(session.store, jobModel, session.jobDraft.jd, experience);
+        session.job = job;
+        session.mode = 'job'; session.directionTitle = ''; session.transcript = []; session.interviewCardIds = [];
+        session.jobEntryError = false;
         await job.start();
         res.writeHead(303, { Location: '/job' }).end();
         return;
       }
       case '/job/retry': {
-        if (mode !== 'job' || !job) throw new Error('请先填写岗位描述与经历');
-        await job.start();
+        if (session.mode !== 'job' || !session.job) throw new Error('请先填写岗位描述与经历');
+        await session.job.start();
         res.writeHead(303, { Location: '/job' }).end();
         return;
       }
       case '/job/refresh': {
-        if (!job) throw new Error('请先填写岗位描述与经历');
-        await job.refresh();
-        res.writeHead(303, { Location: mode === 'job' ? '/job' : '/interview' }).end();
+        if (!session.job) throw new Error('请先填写岗位描述与经历');
+        await session.job.refresh();
+        res.writeHead(303, { Location: session.mode === 'job' ? '/job' : '/interview' }).end();
         return;
       }
       case '/resume/generate': {
-        if (mode !== 'job' || !job) throw new Error('请先开始一个目标岗位的匹配');
-        if (!job.matchCurrent) throw new Error('请先更新岗位匹配');
-        const bullets = job.resume();
+        if (session.mode !== 'job' || !session.job) throw new Error('请先开始一个目标岗位的匹配');
+        if (!session.job.matchCurrent) throw new Error('请先更新岗位匹配');
+        const bullets = session.job.resume();
         if (!bullets.length) throw new Error('当前岗位还没有可用的已确认事实。先通过访谈或档案确认相关证据。');
-        store.resumeLines(job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
+        session.store.resumeLines(session.job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
         res.writeHead(303, { Location: '/resume' }).end();
         return;
       }
       case '/resume/edit': {
-        if (mode !== 'job' || !job) throw new Error('请先开始一个目标岗位的匹配');
+        if (session.mode !== 'job' || !session.job) throw new Error('请先开始一个目标岗位的匹配');
         const text = fields.get('text')?.trim() ?? '';
-        resumeEditAttempt = { id, text };
-        store.editLine(job.sessionId, id, version, text, fields.get('op') === 'review');
+        session.resumeEditAttempt = { id, text };
+        session.store.editLine(session.job.sessionId, id, version, text, fields.get('op') === 'review');
         res.writeHead(303, { Location: '/resume' }).end();
         return;
       }
       case '/resume/tailor': {
-        if (mode !== 'job' || !job) throw new Error('请先开始一个目标岗位的匹配');
+        if (session.mode !== 'job' || !session.job) throw new Error('请先开始一个目标岗位的匹配');
         if (!real) throw new Error('AI 改写需要在真实模型模式（--real）下使用');
-        if (!job.matchCurrent) throw new Error('请先更新岗位匹配');
+        if (!session.job.matchCurrent) throw new Error('请先更新岗位匹配');
         const language = fields.get('language') === 'English' ? 'English' : '中文';
-        const bullets = job.resume();
+        const bullets = session.job.resume();
         if (!bullets.length) throw new Error('当前岗位还没有可改写的已确认事实');
-        const confirmedCards = store.list().filter(card => card.status === 'confirmed');
+        const confirmedCards = session.store.list().filter(card => card.status === 'confirmed');
         const confirmed = bullets.map(bullet => {
           const card = confirmedCards.find(item => item.evidence_id === bullet.evidenceId && item.version === bullet.version);
           if (!card) throw new Error('找不到这条要点的来源证据，请重新整理');
           return { id: card.id, text: card.fact, version: card.version };
         });
-        const output = await runTask(jobModel, 'tailor', { jd: job.jd, language, confirmed }) as { lines: Array<{ id: number; version: number; text: string }> };
+        const output = await runTask(jobModel, 'tailor', { jd: session.job.jd, language, confirmed }) as { lines: Array<{ id: number; version: number; text: string }> };
         if (!output.lines.length) throw new Error('模型没有返回改写结果，请重试');
         const seen = new Set<number>();
         for (const line of output.lines) {
           if (seen.has(line.id) || !confirmed.some(item => item.id === line.id && item.version === line.version) || !line.text.trim() || line.text.length > 400) throw new Error('模型改写的要点无效，请重试');
           seen.add(line.id);
         }
-        store.resumeLines(job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
-        const rows = store.resumeLines(job.sessionId, []) as Array<Record<string, any>>;
+        session.store.resumeLines(session.job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
+        const rows = session.store.resumeLines(session.job.sessionId, []) as Array<Record<string, any>>;
         for (const line of output.lines) {
           const card = confirmedCards.find(item => item.id === line.id);
           const row = rows.find(item => item.evidence_id === card?.evidence_id && item.version === card?.version);
           if (!row || row.status !== 'confirmed' || row.text === line.text.trim()) continue;
-          store.editLine(job.sessionId, Number(row.id), Number(row.revision), line.text.trim(), false);
+          session.store.editLine(session.job.sessionId, Number(row.id), Number(row.revision), line.text.trim(), false);
         }
         res.writeHead(303, { Location: '/resume' }).end();
         return;
@@ -836,12 +939,23 @@ createServer(async (req, res) => {
     res.writeHead(303, { Location: '/profile' }).end();
   } catch (error) {
     const section = stateFor(req.url ?? '');
-    const view = section === '/job' && jobEntryError ? 'entry' : '';
+    const view = section === '/job' && session.jobEntryError ? 'entry' : '';
     res.writeHead(400).end(page(error instanceof Error ? error.message : '操作未完成', fact, section, view));
   } finally {
-    running = false;
+    session.running = false;
   }
-}).on('error', error => {
+}
+
+const server = createServer((req, res) => {
+  const session = ensureSession(req, res);
+  als.run(session, () => handleRequest(req, res)).catch(error => {
+    console.error(error);
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('服务暂时不可用，请稍后重试。');
+    else res.end();
+  });
+});
+server.on('error', error => {
   console.error(`职业练习服务无法启动（端口 ${port}）：${error.message}`);
   process.exitCode = 1;
-}).listen(port, '127.0.0.1', () => console.log(`Career Agent 已启动：${origin}/`));
+});
+server.listen(port, bindHost, () => console.log(`Career Agent 已启动：${configuredOrigin ?? localOrigin}/（${real ? '真实模型' : '离线模拟'} · ${bindHost}:${port}）`));
