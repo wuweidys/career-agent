@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>职业证据练习 · Career Agent</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f4ec; color: #18372d; font: 16px/1.6 system-ui, sans-serif }
+    main { max-width: 780px; margin: auto; padding: 46px 20px }
+    h1 { font-size: clamp(2rem, 6vw, 3rem); margin: 0 }
+    h2 { font-size: 1.3rem; margin: 28px 0 10px }
+    small, .hint { color: #50665b }
+    .panel, article { padding: 18px 22px; border: 1px solid #d7dfd4; border-radius: 14px; background: #fffdf8; margin: 0 0 10px }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px }
+    textarea { width: 100%; min-height: 78px; padding: 10px; border: 1px solid #879b8e; border-radius: 8px; margin: 6px 0; font: inherit }
+    button { font: inherit; cursor: pointer; background: #215941; color: white; border: 1px solid #215941; border-radius: 8px; padding: 6px 14px }
+    button.secondary { background: transparent; color: #215941 }
+    :focus-visible { outline: 3px solid #ae6819; outline-offset: 3px }
+    .fact { white-space: pre-wrap; overflow-wrap: anywhere }
+    .review { color: #8b431c }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <small>Career Agent</small>
+    <h1>职业证据练习</h1>
+    <p class="hint">离线演示 · 记录只在当前页面有效，刷新后清空。</p>
+  </header>
+  <form class="panel" id="evidence-form">
+    <label id="fact-label" for="fact">写下你做过的一件事</label>
+    <textarea id="fact" required maxlength="2000" placeholder="例如：我整理了活动报名表。"></textarea>
+    <div class="actions">
+      <button id="submit">新增候选</button>
+      <button type="button" class="secondary" id="example">填入示例</button>
+      <button type="button" class="secondary" id="cancel" hidden>取消更正</button>
+    </div>
+  </form>
+  <h2>证据卡</h2>
+  <p id="count" role="status">可引用的已确认事实：0 条</p>
+  <div id="cards"></div>
+  <h2>引用草稿</h2>
+  <div id="drafts"></div>
+</main>
+<script>
+  const cards = [];
+  const drafts = [];
+  const labels = { pending: '待确认', confirmed: '已确认', rejected: '已拒绝', superseded: '已被新版替代' };
+  let editing = null;
+  const form = document.querySelector('#evidence-form');
+  const input = document.querySelector('#fact');
+  const cancel = document.querySelector('#cancel');
+  const example = document.querySelector('#example');
+  const submit = document.querySelector('#submit');
+
+  function element(tag, text, className = '') {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+  }
+
+  function button(text, action, className = 'secondary') {
+    const node = element('button', text, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function setEditing(card) {
+    editing = card;
+    document.querySelector('#fact-label').textContent = card ? '更正后的完整事实' : '写下你做过的一件事';
+    submit.textContent = card ? '提交更正候选' : '新增候选';
+    cancel.hidden = !card;
+    example.hidden = Boolean(card);
+    input.value = card ? card.fact : '';
+    input.setCustomValidity('');
+    input.focus();
+  }
+
+  function decide(card, status) {
+    if (card.status !== 'pending') return;
+    if (status === 'confirmed' && card.base) {
+      if (card.base.status !== 'confirmed') return;
+      card.base.status = 'superseded';
+      if (editing === card.base) setEditing(null);
+    }
+    card.status = status;
+    render();
+  }
+
+  function render() {
+    const cardList = document.querySelector('#cards');
+    const draftList = document.querySelector('#drafts');
+    const confirmed = cards.filter(card => card.status === 'confirmed').length;
+    document.querySelector('#count').textContent = `可引用的已确认事实：${confirmed} 条`;
+    cardList.replaceChildren();
+    draftList.replaceChildren();
+    if (!cards.length) cardList.append(element('p', '新增一条候选开始练习。'));
+    if (!drafts.length) draftList.append(element('p', '确认事实后，就可以创建引用草稿。'));
+    for (const card of cards) {
+      const article = document.createElement('article');
+      const outdated = card.status === 'pending' && card.base && card.base.status !== 'confirmed';
+      article.append(
+        element('small', `E${card.id} · 第 ${card.version} 版 · ${outdated ? '更正已过期' : labels[card.status]}`),
+        element('p', card.fact, 'fact'),
+      );
+      const actions = element('div', '', 'actions');
+      if (card.status === 'pending') {
+        if (!outdated) actions.append(button('确认', () => decide(card, 'confirmed'), ''));
+        actions.append(button('拒绝', () => decide(card, 'rejected')));
+      }
+      if (card.status === 'confirmed') {
+        actions.append(button('更正证据', () => setEditing(card)), button('创建引用草稿', () => {
+          drafts.push(card);
+          render();
+        }));
+      }
+      if (actions.children.length) article.append(actions);
+      cardList.append(article);
+    }
+    for (const card of drafts) {
+      const article = document.createElement('article');
+      const review = card.status !== 'confirmed';
+      article.append(
+        element('small', `E${card.id}@${card.version} · ${review ? '待复核' : '引用有效'}`, review ? 'review' : ''),
+        element('p', card.fact, 'fact'),
+      );
+      draftList.append(article);
+    }
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const fact = input.value.trim();
+    if (!fact) {
+      input.setCustomValidity('请输入一条事实。');
+      input.reportValidity();
+      return;
+    }
+    cards.push({
+      id: editing?.id ?? cards.length + 1,
+      version: (editing?.version ?? 0) + 1,
+      base: editing,
+      fact,
+      status: 'pending',
+    });
+    setEditing(null);
+    render();
+  });
+  input.addEventListener('input', () => input.setCustomValidity(''));
+  cancel.addEventListener('click', () => setEditing(null));
+  example.addEventListener('click', () => {
+    input.value = '校园活动实际支出2400元，预算3000元。';
+    input.setCustomValidity('');
+    input.focus();
+  });
+  render();
+</script>
+</body>
+</html>

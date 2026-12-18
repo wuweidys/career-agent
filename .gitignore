@@ -1,0 +1,15 @@
+node_modules/
+data/
+*.sqlite*
+
+# 本地密钥与日志
+.env
+.env.*
+*.log
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+
+# 旧版设计交接包（本地保留，不入公开仓库）
+Career_Agent_Codex_Handoff_V3.0/

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "RETRIEVE",
+        "ANALYZE",
+        "ASK",
+        "EXTRACT",
+        "CONFIRM",
+        "SAVE",
+        "SWITCH",
+        "GENERATE",
+        "STOP"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "target": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "related_evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reply": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "candidate_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "action",
+    "reason",
+    "target",
+    "related_evidence_ids",
+    "reply",
+    "candidate_ids"
+  ]
+}

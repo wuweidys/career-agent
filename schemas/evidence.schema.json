@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "experience_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "experience_type": {
+      "enum": [
+        "campus",
+        "course",
+        "internship",
+        "personal",
+        "volunteer",
+        "other"
+      ]
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "individual_contribution": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "completion_status": {
+      "enum": [
+        "ongoing",
+        "completed",
+        "unknown"
+      ]
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "individual",
+              "team",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "scope"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "skill_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source_message_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "source_excerpt": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "confirmed",
+        "rejected",
+        "superseded",
+        "deleted"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "experience_id",
+    "user_id",
+    "title",
+    "experience_type",
+    "actions",
+    "individual_contribution",
+    "completion_status",
+    "metrics",
+    "skill_tags",
+    "source_message_ids",
+    "source_excerpt",
+    "status",
+    "version",
+    "limitations"
+  ]
+}
