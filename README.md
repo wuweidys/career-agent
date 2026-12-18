@@ -44,6 +44,7 @@ node src/web.ts
 | `node src/web.ts` | 离线规则模拟，内存数据库，关闭即清空（默认，适合演示） |
 | `node src/web.ts --save` | 把练习档案写入本机 `data/web.sqlite` |
 | `node src/web.ts --real` | 使用通义千问（百炼）真实模型，需先设置环境变量 `DASHSCOPE_API_KEY` |
+| `CAREER_AGENT_REAL=1 node src/web.ts` | 等价于 `--real`，适合平台只方便配置环境变量时使用 |
 | `CAREER_AGENT_PORT=4321 node src/web.ts` | 指定端口（1024–65535） |
 | `npm test` | 运行全部测试（30 项，含 8 项 Web 端到端流程测试） |
 

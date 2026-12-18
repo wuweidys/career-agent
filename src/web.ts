@@ -12,10 +12,10 @@ import { qwenModel } from './qwen.ts';
 import { runTask } from './tasks.ts';
 import { styles, clientScript } from './ui.ts';
 
-const real = process.argv.includes('--real');
+const real = process.argv.includes('--real') || process.env.CAREER_AGENT_REAL === '1';
 const save = process.argv.includes('--save');
 if (real && !process.env.DASHSCOPE_API_KEY?.trim()) {
-  console.error('缺少 DASHSCOPE_API_KEY。去掉 --real 可以运行离线模拟。');
+  console.error('缺少 DASHSCOPE_API_KEY。去掉 --real / CAREER_AGENT_REAL 可以运行离线模拟。');
   process.exit(2);
 }
 const data = new URL('../data/', import.meta.url);
