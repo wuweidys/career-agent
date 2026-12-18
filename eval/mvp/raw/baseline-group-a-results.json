@@ -1,0 +1,290 @@
+[
+  {
+    "rid": "R01",
+    "jid": "J01",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 26785
+  },
+  {
+    "rid": "R01",
+    "jid": "J02",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 37174
+  },
+  {
+    "rid": "R01",
+    "jid": "J03",
+    "ok": true,
+    "elapsed": 25927,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "维护客户社群，策划活动",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 2,
+        "text": "整理客户案例与行业内容，支持公众号及官网",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 3,
+        "text": "协助SEO推广、跟踪效果",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 4,
+        "text": "配合客户成功团队与展会执行",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 5,
+        "text": "本科及以上，至少1年ToB或内容运营经验",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      },
+      {
+        "index": 6,
+        "text": "具备文案、沟通及数据工具使用能力，熟悉新媒体",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 7,
+        "text": "SaaS、灵活用工或财税行业经验优先",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R02",
+    "jid": "J01",
+    "ok": true,
+    "elapsed": 11205,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "本科及以上，3年互联网产品相关经验；具备产品分析、市场洞察、逻辑判断、项目管理和跨部门协作能力；主动学习并推动执行。",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R02",
+    "jid": "J02",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 52803
+  },
+  {
+    "rid": "R02",
+    "jid": "J03",
+    "ok": true,
+    "elapsed": 30241,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "维护客户社群，策划活动",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 2,
+        "text": "整理客户案例与行业内容，支持公众号及官网",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 3,
+        "text": "协助SEO推广、跟踪效果",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 4,
+        "text": "配合客户成功团队与展会执行",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 5,
+        "text": "本科及以上，至少1年ToB或内容运营经验",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      },
+      {
+        "index": 6,
+        "text": "具备文案、沟通及数据工具使用能力，熟悉新媒体",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 7,
+        "text": "SaaS、灵活用工或财税行业经验优先",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R03",
+    "jid": "J01",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 67999
+  },
+  {
+    "rid": "R03",
+    "jid": "J02",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 64358
+  },
+  {
+    "rid": "R03",
+    "jid": "J03",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 37299
+  },
+  {
+    "rid": "R04",
+    "jid": "J01",
+    "ok": true,
+    "elapsed": 12427,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "本科及以上，3年互联网产品相关经验；具备产品分析、市场洞察、逻辑判断、项目管理和跨部门协作能力；主动学习并推动执行。",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R04",
+    "jid": "J02",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 43357
+  },
+  {
+    "rid": "R04",
+    "jid": "J03",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 37937
+  },
+  {
+    "rid": "R05",
+    "jid": "J01",
+    "ok": true,
+    "elapsed": 14222,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "本科及以上，3年互联网产品相关经验；具备产品分析、市场洞察、逻辑判断、项目管理和跨部门协作能力；主动学习并推动执行。",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R05",
+    "jid": "J02",
+    "ok": true,
+    "elapsed": 46749,
+    "requirements": [
+      {
+        "index": 1,
+        "text": "至少2年数据分析经验，酒水、快消、电商或零售背景优先",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      },
+      {
+        "index": 2,
+        "text": "本科及以上，统计、数学、经济、计算机或营销等相关专业",
+        "state": "暂无证据",
+        "kind": "硬性任职条件",
+        "refs": []
+      },
+      {
+        "index": 3,
+        "text": "熟练使用Excel与SQL，能够跨部门协调数据口径",
+        "state": "待挖掘",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 4,
+        "text": "统一销售、库存周转及投放ROI指标",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 5,
+        "text": "维护电商、私域与线下渠道看板",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 6,
+        "text": "分析价格带、直播转化及促销效果",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      },
+      {
+        "index": 7,
+        "text": "开展经营归因、营销测算、异常预警及数据治理",
+        "state": "暂无证据",
+        "kind": "岗位任务或技能",
+        "refs": []
+      }
+    ]
+  },
+  {
+    "rid": "R05",
+    "jid": "J03",
+    "ok": false,
+    "status": 400,
+    "error": "目标岗位 · Career Agent :root{--deep:#153f35;--green:#2e6954;--soft:#e9f0e8;--ivory:#faf9f5;--line:#dce5dc;--muted:#6b8074;--text:#233a30;--amber:#aa8144;--white:#fff;--shadow:0 12px 32px rgba(24,56,38,.07)} *{box-sizing:border-box} body{margin:0;background:var(--ivory);color:var(--text);font:15px/1.65 ",
+    "elapsed": 29296
+  }
+]

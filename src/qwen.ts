@@ -1,9 +1,20 @@
 import { DatabaseSync } from 'node:sqlite';
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { contracts, systemInstruction, systemVersion, checkInput, checkOutput } from './tasks.ts';
 import type { Model } from './tasks.ts';
 
-const model = 'qwen-plus-2025-12-01';
-const endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+// 默认对接百炼 qwen-plus；可用环境变量切换到任意 OpenAI 兼容网关（如本机 llama-server）做验证。
+const customBase = process.env.CAREER_AGENT_API_BASE?.trim().replace(/\/+$/, '');
+const model = process.env.CAREER_AGENT_MODEL?.trim() || 'qwen-plus-2025-12-01';
+const endpoint = customBase ? `${customBase}/chat/completions` : 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+const dashscopeExtras = !customBase && process.env.CAREER_AGENT_JSON_MODE !== 'off';
+const timeoutMs = Number(process.env.CAREER_AGENT_TIMEOUT_MS) || 30_000;
+const logFile = process.env.CAREER_AGENT_LOG_FILE?.trim();
+const logCall = (row: Record<string, unknown>) => {
+  if (!logFile) return;
+  try { mkdirSync(dirname(logFile), { recursive: true }); appendFileSync(logFile, JSON.stringify({ ts: new Date().toISOString(), model, ...row }) + '\n'); } catch { /* 日志失败不影响主流程 */ }
+};
 const outputLimit = 1800;
 // 每单位为一千万分之一元，避免浮点累计。输入 0.8 元/百万，输出 2 元/百万。
 const yuan = 10_000_000;
@@ -40,11 +51,11 @@ export function qwenModel(key: string, ledger: DatabaseSync, send: typeof fetch 
       const response = await send(endpoint, {
         method:'POST', redirect:'error',
         headers:{Authorization:`Bearer ${key}`, 'Content-Type':'application/json'},
-        body:JSON.stringify({model, messages, max_tokens:outputLimit, enable_thinking:false,
-          enable_search:false, response_format:{type:'json_object'}, temperature:0.2}),
-        signal:AbortSignal.timeout(30_000),
+        body:JSON.stringify({model, messages, max_tokens:outputLimit, temperature:0.2,
+          ...(dashscopeExtras ? {enable_thinking:false, enable_search:false, response_format:{type:'json_object'}} : {})}),
+        signal:AbortSignal.timeout(timeoutMs),
       });
-      if (!response.ok) throw new Error(`百炼请求未成功（HTTP ${response.status}）`);
+      if (!response.ok) throw new Error(`模型服务请求未成功（HTTP ${response.status}）`);
       const result = await response.json();
       const input = result.usage?.prompt_tokens;
       const output = result.usage?.completion_tokens;
@@ -56,6 +67,8 @@ export function qwenModel(key: string, ledger: DatabaseSync, send: typeof fetch 
         settled = true;
       }
       const choice = result.choices?.[0];
+      logCall({ task, status:'response', elapsed_ms: Date.now() - started, usage: result.usage ?? null,
+        context, content: choice?.message?.content ?? null, finish_reason: choice?.finish_reason ?? null });
       if (choice?.finish_reason !== 'stop' || typeof choice?.message?.content !== 'string') {
         throw new Error('模型输出不完整，请重试');
       }
@@ -67,8 +80,9 @@ export function qwenModel(key: string, ledger: DatabaseSync, send: typeof fetch 
     } catch (error) {
       ledger.prepare(`UPDATE model_usage SET status=?,elapsed_ms=? WHERE id=?`)
         .run(settled ? 'invalid_output' : 'failed_reserved', Date.now() - started, entry.lastInsertRowid);
+      logCall({ task, status:'error', elapsed_ms: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
       if (error instanceof SyntaxError) throw new Error('模型返回的 JSON 无法解析');
-      if (error instanceof TypeError) throw new Error('无法连接百炼，请检查网络后重试');
+      if (error instanceof TypeError) throw new Error('无法连接模型服务，请检查网络后重试');
       throw error;
     }
   };

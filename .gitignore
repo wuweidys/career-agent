@@ -13,3 +13,6 @@ Thumbs.db
 
 # 旧版设计交接包（本地保留，不入公开仓库）
 Career_Agent_Codex_Handoff_V3.0/
+
+# 本地验证临时目录
+eval/mvp/codex-tmp/

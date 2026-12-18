@@ -22,11 +22,30 @@ function list(value: unknown, limit: number) {
   return value as unknown[];
 }
 
-function sourceText(value: unknown, source: string) {
-  if (typeof value !== 'string' || !value.trim() || !source.includes(value)) {
-    throw new Error('模型输出无法定位到输入原文');
+// 模型摘录时常把“；”写成“。”或增删空格；定位时容忍空白与标点差异，但仍返回原文中的连续片段。
+const LOCATE_IGNORE = /[\s\u3000，。；、,.;:：！？!?"'“”‘’（）()【】\[\]《》<>—\-_·]/;
+function locateText(value: string, source: string): { start: number; end: number } | null {
+  const direct = source.indexOf(value);
+  if (direct >= 0) return { start: direct, end: direct + value.length };
+  let norm = '';
+  const map: number[] = [];
+  for (let i = 0; i < source.length; i++) {
+    if (LOCATE_IGNORE.test(source[i])) continue;
+    norm += source[i]; map.push(i);
   }
-  return value;
+  let target = '';
+  for (const ch of value) if (!LOCATE_IGNORE.test(ch)) target += ch;
+  if (target.length < 2) return null;
+  const at = norm.indexOf(target);
+  if (at < 0) return null;
+  // 收紧到原文中对应片段的起止字符，去掉首尾附带标点
+  return { start: map[at], end: map[at + target.length - 1] + 1 };
+}
+function sourceText(value: unknown, source: string) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error('模型输出无法定位到输入原文');
+  const span = locateText(value.trim(), source);
+  if (!span) throw new Error('模型输出无法定位到输入原文');
+  return source.slice(span.start, span.end);
 }
 
 export async function exploreCareers(model: Model, experience: string) {

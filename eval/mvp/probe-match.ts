@@ -1,0 +1,11 @@
+import { contracts, systemInstruction, checkOutput } from '../../src/tasks.ts';
+import { readFileSync } from 'node:fs';
+const jd=readFileSync('C:/Users/oyf/AppData/Local/Temp/ctd/job_descriptions/J02.txt','utf8');
+const resume=readFileSync('C:/Users/oyf/Desktop/ai产品学习/Career Agent/eval/mvp/raw/pdf-parse.json','utf8');
+const r3=JSON.parse(resume).R03.text;
+const requirements=[{id:1,text:'至少2年数据分析经验，酒水、快消、电商或零售背景优先',kind:'eligibility'},{id:2,text:'本科及以上，统计、数学、经济、计算机或营销等相关专业',kind:'eligibility'},{id:3,text:'熟练使用Excel与SQL，能够跨部门协调数据口径',kind:'task'}];
+const context={requirements,confirmed:[{id:1,text:r3,version:1}],rawExperience:r3,denied:[],skipped:[]};
+const messages=[{role:'system',content:`${systemInstruction}\n${contracts.match.prompt}`},{role:'user',content:JSON.stringify(context)}];
+const t=Date.now();
+const r=await fetch('http://127.0.0.1:8081/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'qwen3-4b-instruct-2507',messages,max_tokens:1800,temperature:0.2,response_format:{type:'json_object'}}),signal:AbortSignal.timeout(180000)});
+const j=await r.json();console.log('ms',Date.now()-t,'usage',j.usage?.prompt_tokens,j.usage?.completion_tokens);console.log(j.choices?.[0]?.message?.content);
