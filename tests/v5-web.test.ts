@@ -213,6 +213,9 @@ test('简历工作台：生成 → 保存 → 数字校验失败保留输入 →
   assert.match(resume.html, /✓ 已核对/);
   assert.match(resume.html, /E2@1 · 修订 r1/);
   assert.match(resume.html, /操作顺序：① 修改内容 → ② 点「保存修改」→ ③ 再点「核对无误」/);
+  assert.match(resume.html, /id="resume-line-\d+"/);
+  assert.match(resume.html, /data-keep data-anchor="#resume-line-\d+"/);
+  assert.match(resume.html, /ca:pos:v1/);
   assert.match(resume.html, /复制已核对文本 →/);
   assert.match(resume.html, /没有 Word \/ PDF 导出功能/);
   assert.match(resume.html, /AI 改写需要在真实模型模式/);

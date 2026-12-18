@@ -100,8 +100,9 @@ function pageTitle(section: string) {
 }
 function layout(body: string, error: string, section: string) {
   const active = navActive(section);
-  const demoText = `${real ? '百炼模型' : '离线模拟'} · ${save ? '本机存储' : '临时会话'}`;
-  const demoTip = real ? '真实模型模式：AI 分析与提问会调用百炼模型' : '离线模拟模式：使用本地规则模拟 AI，不代表真实模型效果';
+  const modelLabel = process.env.CAREER_AGENT_MODEL ? '真实模型' : '百炼模型';
+  const demoText = `${real ? modelLabel : '离线模拟'} · ${save ? '本机存储' : '临时会话'}`;
+  const demoTip = real ? '真实模型模式：AI 分析与提问会调用模型服务' : '离线模拟模式：使用本地规则模拟 AI，不代表真实模型效果';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${pageTitle(section)} · Career Agent</title><style>${styles}</style></head><body>
@@ -114,7 +115,7 @@ function layout(body: string, error: string, section: string) {
   ${error ? `<div class="notice error mb" role="alert"><strong>操作未完成：</strong>${escape(error)}</div>` : ''}
   ${body}
 </div></main>
-<footer class="footer">Career Agent V5.0 · ${real ? '百炼模型' : '离线模拟'} · ${save ? '本机存储' : '临时会话'} · <a href="/portfolio">Behind the Product</a></footer>
+<footer class="footer">Career Agent V5.0 · ${real ? modelLabel : '离线模拟'} · ${save ? '本机存储' : '临时会话'} · <a href="/portfolio">Behind the Product</a></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <div class="modalback" id="modalWrap" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal"><h3 id="modalTitle"></h3><p id="modalText" class="muted"></p>
@@ -244,7 +245,7 @@ function bubblesHTML() {
   return html;
 }
 function refreshNotice(extra: string) {
-  return `<div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> ${extra}</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-loading="正在重新计算匹配…"')}</div>`;
+  return `<div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> ${extra}</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-keep data-loading="正在重新计算匹配…"')}</div>`;
 }
 function answerBlockHTML(input: string) {
   if (!job?.question) return '';
@@ -252,13 +253,13 @@ function answerBlockHTML(input: string) {
   return `${form('interview/answer', `<p class="label" style="margin-top:0">哪些事情是你亲自做过的？</p>
     <div class="checks">${options.map(option => `<label class="chk"><input type="checkbox" name="choice" value="${escape(option)}"> ${escape(option)}</label>`).join('')}</div>
     <label class="label" for="answer">也可以自己讲讲当时做了什么</label>
-    <textarea id="answer" name="fact" maxlength="900" rows="4" placeholder="说说具体情况……">${escape(job.lastAnswer ?? input ?? '')}</textarea>`, 0, 0, ' id="answerForm" data-loading="AI 正在理解你的回答…"')}
+    <textarea id="answer" name="fact" maxlength="900" rows="4" placeholder="说说具体情况……">${escape(job.lastAnswer ?? input ?? '')}</textarea>`, 0, 0, ' id="answerForm" data-keep data-loading="AI 正在理解你的回答…"')}
   <div class="row between mt wrap-row">
     <button type="submit" form="answerForm" class="btn">继续探索 →</button>
     <div class="row wrap-row inline-actions">
-      ${form('interview/skip', '<button class="btn ghost small">不确定，跳过</button>', 0, 0, ' data-loading="正在更新匹配…"')}
-      ${form('interview/deny', '<button class="btn ghost small">没有做过这项工作</button>', 0, 0, ' data-loading="正在更新匹配…"')}
-      ${form('interview/stop', '<button class="btn ghost small">结束追问</button>', 0, 0, ' data-confirm-title="结束本轮访谈？" data-confirm-text="结束后本场无法继续提问；已确认的证据会保留在职业档案中。"')}
+      ${form('interview/skip', '<button class="btn ghost small">不确定，跳过</button>', 0, 0, ' data-keep data-loading="正在更新匹配…"')}
+      ${form('interview/deny', '<button class="btn ghost small">没有做过这项工作</button>', 0, 0, ' data-keep data-loading="正在更新匹配…"')}
+      ${form('interview/stop', '<button class="btn ghost small">结束追问</button>', 0, 0, ' data-keep data-confirm-title="结束本轮访谈？" data-confirm-text="结束后本场无法继续提问；已确认的证据会保留在职业档案中。"')}
     </div>
   </div>`;
 }
@@ -271,8 +272,8 @@ function pendingCardsHTML() {
       <p class="fact">${escape(c.fact)}</p>
       <details><summary class="muted">查看完整回答</summary><p class="fact small-text">${escape(c.source)}</p></details>
       <div class="row mt wrap-row">
-        ${form('interview/confirm', '<button class="btn small">确认并加入职业证据库</button>', c.id, c.version, ' data-loading="正在保存证据并重新计算匹配…"')}
-        ${form('interview/reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-loading="正在处理…"')}
+        ${form('interview/confirm', '<button class="btn small">确认并加入职业证据库</button>', c.id, c.version, ' data-keep data-loading="正在保存证据并重新计算匹配…"')}
+        ${form('interview/reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-keep data-loading="正在处理…"')}
       </div>
     </article>`;
   }).join('');
@@ -290,7 +291,7 @@ function interviewControlsHTML(askLabel: string, input: string, intro: string, n
   if (job.question || pending) return html;
   if (job.stopped) return '<div class="notice">本轮访谈已结束，可以查看已保存的证据。</div>';
   if (askableNow()) {
-    return `<p class="muted" style="margin-top:0">${intro}</p>${form('interview/ask', `<button class="btn">${askLabel}</button>`, 0, 0, ' data-loading="AI 正在选择要了解的内容…"')}`;
+    return `<p class="muted" style="margin-top:0">${intro}</p>${form('interview/ask', `<button class="btn">${askLabel}</button>`, 0, 0, ' data-keep data-loading="AI 正在选择要了解的内容…"')}`;
   }
   return `<div class="notice">${noAskNote}</div>`;
 }
@@ -383,18 +384,18 @@ function renderJobMatch(view = '') {
   <p class="tiny">重新匹配会覆盖当前岗位的访谈进度与简历工作区入口；已确认的职业证据会保留。</p>`;
   if (!required.length) {
     return `${head}${jobPanel}<h3>岗位要求与你的证据</h3>
-    <div class="notice warning row between wrap-row"><span><strong>岗位分析还没有完成。</strong> 可以重试岗位分析，已填写的岗位与经历文本会保留。</span>${form('job/retry', '<button class="btn small">重试岗位分析</button>', 0, 0, ' data-loading="正在重新分析岗位要求…"')}</div>
+    <div class="notice warning row between wrap-row"><span><strong>岗位分析还没有完成。</strong> 可以重试岗位分析，已填写的岗位与经历文本会保留。</span>${form('job/retry', '<button class="btn small">重试岗位分析</button>', 0, 0, ' data-keep data-loading="正在重新分析岗位要求…"')}</div>
     ${footerRow}`;
   }
   if (!job.matchCurrent) {
     return `${head}${jobPanel}<h3>岗位要求与你的证据</h3>
-    <div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> 职业档案或经历发生了变化，请重新计算匹配后再查看要求状态、继续访谈或整理简历。</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-loading="正在重新计算匹配…"')}</div>
+    <div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> 职业档案或经历发生了变化，请重新计算匹配后再查看要求状态、继续访谈或整理简历。</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-keep data-loading="正在重新计算匹配…"')}</div>
     ${footerRow}`;
   }
   const ready = job.matches.length === required.length;
   if (!ready) {
     return `${head}${jobPanel}<h3>岗位要求与你的证据</h3>
-    <div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> 当前匹配结果不完整，请重新计算匹配。</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-loading="正在重新计算匹配…"')}</div>
+    <div class="notice warning row between wrap-row"><span><strong>匹配待更新。</strong> 当前匹配结果不完整，请重新计算匹配。</span>${form('job/refresh', '<button class="btn small">重新计算匹配</button>', 0, 0, ' data-keep data-loading="正在重新计算匹配…"')}</div>
     ${footerRow}`;
   }
   const reqList = `<div class="req-list">
@@ -456,22 +457,22 @@ function renderResume() {
     const attempt = resumeEditAttempt && resumeEditAttempt.id === Number(row.id) ? resumeEditAttempt.text : null;
     const shown = attempt ?? savedText;
     const pill = invalid ? '<span class="pill danger">来源证据已失效</span>' : reviewed ? '<span class="pill">✓ 已核对</span>' : '<span class="pill amber">待复核</span>';
-    return `<article class="card mb">
+    return `<article class="card mb" id="resume-line-${row.id}">
       <div class="row between wrap-row"><strong>简历要点 ${index + 1}</strong>${pill}</div>
       <div class="tiny">E${row.evidence_id}@${row.version} · 修订 r${row.revision}</div>
       ${form('resume/edit', `<label class="label mt" for="line-${row.id}">简历要点（可修改）</label>
         <textarea id="line-${row.id}" name="text" rows="3" maxlength="2000" data-saved="${escape(savedText)}" data-reviewed="${reviewed ? '1' : '0'}"${invalid ? ' disabled' : ''}>${escape(shown)}</textarea>
         <div class="order-hint tiny">操作顺序：① 修改内容 → ② 点「保存修改」→ ③ 再点「核对无误」。未保存的修改不能直接核对；新增数字必须能在来源证据里找到。</div>
         ${attempt !== null ? '<p class="tiny" style="color:#9c544b;margin:0 0 8px">以上修改尚未保存，请根据页面顶部提示修正后重新保存。</p>' : ''}
-        <div class="row wrap-row"><button class="btn small" name="op" value="edit"${invalid ? ' disabled' : ''}>保存修改</button><button class="btn alt small" name="op" value="review"${invalid ? ' disabled' : ''}>核对无误</button><span class="tiny save-state" aria-live="polite"></span></div>`, Number(row.id), Number(row.revision), ' data-loading="正在保存并校验要点…"')}
+        <div class="row wrap-row"><button class="btn small" name="op" value="edit"${invalid ? ' disabled' : ''}>保存修改</button><button class="btn alt small" name="op" value="review"${invalid ? ' disabled' : ''}>核对无误</button><span class="tiny save-state" aria-live="polite"></span></div>`, Number(row.id), Number(row.revision), ` data-keep data-anchor="#resume-line-${row.id}" data-loading="正在保存并校验要点…"`)}
       <details class="mt"><summary class="muted">查看来源证据</summary><div class="subtle mt"><p class="fact" style="margin:0">${escape(row.fact)}</p></div></details>
     </article>`;
   }).join('');
   const remaining = lines.length - verified.length;
   const copyText = verified.map(text => '• ' + text).join('\n');
   const tailor = `<h3 class="mt">AI 改写</h3>
-  <div class="card">${real
-    ? `<form method="post" action="/resume/tailor" data-confirm-title="使用 AI 改写要点？" data-confirm-text="改写会覆盖你已保存的手工修改，被改写的要点会标为“待复核”，需要逐条核对后才能复制。确定继续？" data-loading="AI 正在改写要点…">
+  <div class="card" id="tailorCard">${real
+    ? `<form method="post" action="/resume/tailor" data-keep data-anchor="#tailorCard" data-confirm-title="使用 AI 改写要点？" data-confirm-text="改写会覆盖你已保存的手工修改，被改写的要点会标为“待复核”，需要逐条核对后才能复制。确定继续？" data-loading="AI 正在改写要点…">
         <label class="label" for="language">把当前要点改写为</label>
         <div class="row wrap-row"><select id="language" name="language" class="input"><option value="中文">中文</option><option value="English">English</option></select><button class="btn alt">按所选语言改写</button></div>
         <p class="tiny mt" style="margin-bottom:0">模型只能基于每条要点绑定的已确认事实改写，不添加原文没有的信息；被改写的要点会标为“待复核”。</p>
@@ -506,17 +507,17 @@ function profileGroups(cards: ReturnType<EvidenceStore['list']>) {
 function evidenceCard(c: ReturnType<EvidenceStore['card']>) {
   const pillClass = c.status === 'pending' ? 'amber' : c.status === 'confirmed' ? '' : c.status === 'deleted' ? 'danger' : 'gray';
   const interviewPending = Boolean(job && job.pendingIds.includes(c.id));
-  return `<article class="evidence">
+  return `<article class="evidence" id="ev-${c.id}-${c.version}">
     <div class="row between wrap-row"><span class="pill ${pillClass}">${c.status === 'confirmed' ? '✓ ' : ''}${labels[c.status] || c.status}</span><span class="tiny">E${c.evidence_id}@${c.version}</span></div>
     <p class="fact">${escape(c.fact)}</p>
     ${c.status === 'pending' ? (interviewPending
       ? `<div class="notice">这是当前访谈的待确认候选，请回到${mode === 'job' ? '「目标岗位」' : '「职业探索访谈」'}页面确认或拒绝。<a class="link" href="${mode === 'job' ? '/job' : '/interview'}">前往处理 →</a></div>`
-      : `<div class="row wrap-row">${form('confirm', '<button class="btn small">确认</button>', c.id, c.version, ' data-loading="正在确认证据…"')}${form('reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-loading="正在处理…"')}</div>`) : ''}
-    ${c.status === 'confirmed' ? `${form('draft', '<button class="btn alt small">创建引用草稿</button>', c.id, 0, ' data-loading="正在创建引用草稿…"')}
+      : `<div class="row wrap-row">${form('confirm', '<button class="btn small">确认</button>', c.id, c.version, ' data-keep data-loading="正在确认证据…"')}${form('reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-keep data-loading="正在处理…"')}</div>`) : ''}
+    ${c.status === 'confirmed' ? `${form('draft', '<button class="btn alt small">创建引用草稿</button>', c.id, 0, ' data-keep data-loading="正在创建引用草稿…"')}
       <details class="mt"><summary class="muted">更正证据</summary>${form('revise', `<label class="label mt" for="edit-${c.id}">更正后的完整事实</label>
         <textarea id="edit-${c.id}" name="fact" required maxlength="2000" rows="3">${escape(c.fact)}</textarea>
         <button class="btn alt small">提交更正候选</button>
-        <p class="tiny mt">更正会先生成“待确认”的新版本，确认后才会替代当前版本；旧版引用会标为待复核。</p>`, c.id, 0, ' data-loading="正在生成更正候选…"')}</details>` : ''}
+        <p class="tiny mt">更正会先生成“待确认”的新版本，确认后才会替代当前版本；旧版引用会标为待复核。</p>`, c.id, 0, ' data-keep data-loading="正在生成更正候选…"')}</details>` : ''}
   </article>`;
 }
 function renderProfile(input = '') {
@@ -526,9 +527,9 @@ function renderProfile(input = '') {
   const drafts = store.drafts() as Array<Record<string, any>>;
   const addOpen = Boolean(input);
   const list = groups.length
-    ? groups.map(([name, items]) => {
+    ? groups.map(([name, items], groupIndex) => {
         const confirmed = items.filter(c => c.status === 'confirmed').length;
-        return `<details class="card group mb"${groups.length <= 3 ? ' open' : ''}>
+        return `<details class="card group mb" id="group-${groupIndex}"${groups.length <= 3 ? ' open' : ''}>
           <summary><span class="sum-row"><span class="group-title" title="${escape(name)}">${escape(name.length > 70 ? name.slice(0, 70) + '…' : name)}</span><span class="pill gray">${items.length} 条 · ${confirmed} 条已确认</span></span></summary>
           <div class="mt">${items.map(c => evidenceCard(c)).join('')}</div>
         </details>`;
@@ -553,7 +554,7 @@ function renderProfile(input = '') {
     <div class="mt">${form('add', `<label class="label" for="fact">写下你做过的一件事</label>
       <textarea id="fact" name="fact" required maxlength="2000" rows="3" placeholder="例如：我整理了活动报名表。">${escape(input)}</textarea>
       <button class="btn">新增候选</button>
-      <p class="tiny mt" style="margin-bottom:0">新增后会先成为“待确认”候选，确认后才会进入正式证据库；确认新证据会使当前岗位匹配变为待更新。</p>`, 0, 0, ' data-loading="正在生成候选…"')}</div>
+      <p class="tiny mt" style="margin-bottom:0">新增后会先成为“待确认”候选，确认后才会进入正式证据库；确认新证据会使当前岗位匹配变为待更新。</p>`, 0, 0, ' data-keep data-loading="正在生成候选…"')}</div>
   </details>
   ${list}
   <h3 class="mt">引用草稿</h3>

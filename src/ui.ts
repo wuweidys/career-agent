@@ -144,6 +144,8 @@ a.link{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .loading-box{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 24px;box-shadow:var(--shadow);color:var(--deep);font-weight:650;font-size:14px}
 .spinner{width:20px;height:20px;border:3px solid #cfe0d6;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flashRing{0%{box-shadow:0 0 0 4px rgba(21,63,53,.4)}100%{box-shadow:0 0 0 0 rgba(21,63,53,0)}}
+.flash{animation:flashRing 1.5s ease-out;border-radius:14px}
 details summary{color:inherit}
 @media(max-width:860px){
 .top-in{padding:10px 15px;flex-wrap:wrap;gap:9px;min-height:0}
@@ -187,6 +189,70 @@ export const clientScript = String.raw`
     var ok = $('#modalOK'); if(ok) ok.focus();
   }
   var submitting = false;
+  // 原地操作（带 data-keep 的表单）在 303 重载后保留滚动位置与操作卡片的视口位置
+  var POS_KEY = 'ca:pos:v1';
+  function nearestAnchorId(form){
+    var explicit = form.getAttribute('data-anchor');
+    if(explicit){
+      var e = document.getElementById(explicit.replace(/^#/, ''));
+      if(e) return e.id;
+    }
+    var el = form;
+    while(el && el !== document.body && el.nodeType === 1){
+      if(el.id) return el.id;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function rememberPosition(form){
+    if(!form.hasAttribute('data-keep')) return;
+    var state = {path: location.pathname, y: window.pageYOffset, anchorId: nearestAnchorId(form), rel: null, open: [], ts: Date.now()};
+    if(state.anchorId){
+      var a = document.getElementById(state.anchorId);
+      if(a) state.rel = a.getBoundingClientRect().top;
+    }
+    $$('details[id]').forEach(function(d){ if(d.open) state.open.push(d.id); });
+    try { sessionStorage.setItem(POS_KEY, JSON.stringify(state)); } catch(_e){}
+  }
+  function restorePosition(){
+    var saved = null;
+    try {
+      var raw = sessionStorage.getItem(POS_KEY);
+      if(raw){
+        sessionStorage.removeItem(POS_KEY);
+        var s = JSON.parse(raw);
+        if(s && s.path === location.pathname && Date.now() - s.ts < 20000) saved = s;
+      }
+    } catch(_e){}
+    if(!saved) return;
+    if('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    (saved.open || []).forEach(function(id){
+      var d = document.getElementById(id);
+      if(d && d.tagName === 'DETAILS') d.open = true;
+    });
+    function apply(){
+      var anchor = saved.anchorId ? document.getElementById(saved.anchorId) : null;
+      var y = saved.y || 0;
+      if(anchor && typeof saved.rel === 'number'){
+        y = anchor.getBoundingClientRect().top + window.pageYOffset - saved.rel;
+      }
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.min(Math.max(0, y), max));
+      return anchor;
+    }
+    var anchor = apply();
+    requestAnimationFrame(function(){ apply(); });
+    window.addEventListener('load', function(){
+      apply();
+      setTimeout(function(){ if('scrollRestoration' in history) history.scrollRestoration = 'auto'; }, 300);
+    });
+    if(anchor){
+      var flashEl = anchor.closest('.card, .evidence') || anchor;
+      flashEl.classList.add('flash');
+      setTimeout(function(){ flashEl.classList.remove('flash'); }, 1700);
+    }
+    hideLoading();
+  }
   function showLoading(text){
     var w = $('#loadingWrap'); if(!w) return;
     var label = $('#loadingText'); if(label) label.textContent = text || '正在处理，请稍候…';
@@ -208,12 +274,14 @@ export const clientScript = String.raw`
       confirmAction(title, form.getAttribute('data-confirm-text') || '', function(){
         form.setAttribute('data-confirmed', '1');
         submitting = true;
+        rememberPosition(form);
         showLoading(form.getAttribute('data-loading') || '正在处理，请稍候…');
         form.submit();
       });
       return;
     }
     submitting = true;
+    rememberPosition(form);
     showLoading(form.getAttribute('data-loading') || '正在处理，请稍候…');
   });
 
@@ -360,6 +428,8 @@ export const clientScript = String.raw`
       input.value = '';
     }
   }
+
+  restorePosition();
 
   window.toast = toast;
   window.confirmAction = confirmAction;
