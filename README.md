@@ -1,5 +1,9 @@
 # Career Agent — V5.0
 
+[在线体验](https://wuweidys.github.io/career-agent/prototype-v5.html) · [30 秒演示](https://wuweidys.github.io/career-agent/demo.mp4) · [项目分析案例](https://wuweidys.github.io/career-agent/)
+
+从「我是金融专业的学生」开始，选择小组分工，核对候选事实，再看岗位要求与简历要点。在线体验使用预设分支，不调用模型。
+
 > 一段经历，更多可能。面向大学生的 AI 职业探索与求职助手：把「我做过什么」变成**有证据、可核对、能写进简历**的表达。
 
 Node.js 22+ · 零框架服务端渲染 · 内置 SQLite · 离线模拟 / 通义千问双模式
