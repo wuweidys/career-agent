@@ -3,7 +3,7 @@ import { EvidenceStore } from './store.ts';
 import { runTask } from './tasks.ts';
 import type { Model } from './tasks.ts';
 import { selectEvidence } from './evidence-context.ts';
-import { evidenceSupports } from './evidence-guard.ts';
+import { denialFact, evidenceSupports } from './evidence-guard.ts';
 export type { Model, Task } from './tasks.ts';
 const states = ['direct', 'transferable', 'needs_exploration', 'unknown'] as const;
 type MatchState = typeof states[number] | 'confirmed_gap';
@@ -153,14 +153,18 @@ export class JobInterview {
       });
       const supported = state === 'direct' || state === 'transferable';
       if (supported !== Boolean(cited.length)) throw new Error('匹配状态与证据引用不一致');
-      if (requirement.kind === 'eligibility' && state === 'transferable') throw new Error('硬条件不能由迁移经验满足');
-      // 程序侧监管：每条引用都要能在证据原文里找到与要求相关的依据；找不到就降级为“待挖掘”，
-      // 不把无关的已确认事实当成结论（例如只确认过一条 SQL 取数，却用它支撑“本科/3 年经验”）。
-      const kept = supported
-        ? cited.filter(id => evidenceSupports(requirement, evidence.find(item => item.id === id)!.text))
+      // 硬条件（学历、年限等）不能由“可迁移”成立：模型误判时不再整次重算报 400 回滚确认，改为按不支持处理。
+      const overreach = requirement.kind === 'eligibility' && state === 'transferable';
+      // 程序侧监管：每条引用都要能在证据原文里找到与要求相关的依据，且否定性自述不能当作正向能力证据；
+      // 找不到依据就降级为“待挖掘”，不把无关、否定的事实当成结论（例如只确认过一条 SQL 取数，却用它支撑“本科/3 年经验”）。
+      const kept = supported && !overreach
+        ? cited.filter(id => {
+            const fact = evidence.find(item => item.id === id)!.text;
+            return !denialFact(fact) && evidenceSupports(requirement, fact);
+          })
         : [];
-      let finalState: MatchState = state;
-      if (supported && !kept.length) finalState = 'needs_exploration';
+      let finalState: MatchState = overreach ? 'needs_exploration' : state;
+      if (!overreach && supported && !kept.length) finalState = 'needs_exploration';
       if (finalState !== 'direct' && finalState !== 'transferable') {
         if (this.denied.has(requirement.id)) return {requirement, state: 'confirmed_gap' as const, cards: []};
         if (this.skipped.has(requirement.id)) return {requirement, state: 'unknown' as const, cards: []};
@@ -193,7 +197,7 @@ export class JobInterview {
     let previousError: string | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = object(await runTask(this.model,'decide', { ...context, previousError }));
-      if (result.action === 'STOP') return {action: 'STOP'};
+      if (result.action === 'STOP') { if (!available.some(row => row.id !== active)) return {action: 'STOP'}; break; }
       if (result.action === 'EXTRACT') {
         if (!answer) {
           previousError = '本轮 latestAnswer 为 null，不允许 EXTRACT，只能 ASK 或 STOP';
@@ -257,6 +261,20 @@ export class JobInterview {
     }
     if (/^(?:停止|结束|不想继续(?:回答)?|直接给[^。]*结果)(?:[，,]\s*直接给[^。]*结果)?[。！!，,\s]*$/.test(text.trim())) {
       this.stop();
+      return;
+    }
+    const active = this.requirements.find(item => item.id === this.question?.target);
+    if (active && /^(?:有|是|是的|有的|没有|没有的|没有考过|没有拿到|会|不会|做过|没做过)[。！!\s]*$/u.test(text.trim())) {
+      const certificate = /专四|专八|TEM[ -]?[48]/iu.test(active.text + this.question.text);
+      if (certificate && /^(?:有|是)/u.test(text.trim()) && this.totalQuestions < 5 && (this.asked.get(active.id) ?? 0) < 2) {
+        this.show({action:'ASK', target:active.id, question:'请写明你取得的是英语专业四级、八级，还是其他证书。'});
+      } else if (/^(?:没有|不会|没做过)/u.test(text.trim())) {
+        await this.dismiss('deny');
+      } else if (this.totalQuestions < 5 && (this.asked.get(active.id) ?? 0) < 2) {
+        this.show({action:'ASK', target:active.id, question:'能补充具体的名称，或说明你本人做过什么吗？'});
+      } else {
+        await this.dismiss('skip');
+      }
       return;
     }
     this.lastAnswer = text;

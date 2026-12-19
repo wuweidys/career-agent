@@ -40,6 +40,16 @@ const RELATED = [
 
 const DEGREE = /本科|学士|硕士|博士|研究生|大专|专科|学历/;
 
+// 否定性自述（如“没有写过 SQL，也不会 Python，没直接查过数据库”）：可留在职业档案里说明自己不会什么，
+// 但不能被当成“已有·直接/可迁移”的正向能力证据引用。按分句（顿号列举不拆句）统计，否定句占一半及以上即视为否定性事实。
+const NEGATION = /(?:没有|没|不会|未能|未|从未|不曾|不懂|不熟悉|不具备|缺乏|不归|不属于|不负责)/;
+export function denialFact(fact: string) {
+  const clauses = fact.split(/[，。；,.;:：!?！？\n]/).map(item => item.trim()).filter(item => item.length >= 2);
+  if (!clauses.length) return false;
+  const negated = clauses.filter(item => NEGATION.test(item)).length;
+  return negated >= 1 && negated * 2 >= clauses.length;
+}
+
 function eligibilityAnchorsSatisfied(requirement: string, fact: string) {
   if (DEGREE.test(requirement) && !DEGREE.test(fact)) return false;
   if (/\d+\s*年/.test(requirement) && !/年|(?:19|20)\d{2}/.test(fact)) return false;

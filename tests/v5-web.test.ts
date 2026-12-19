@@ -82,7 +82,7 @@ test('V5 首页双入口、全局导航与空状态', async () => {
   assert.doesNotMatch(job.html, /data-confirm-title="/, '无进行中会话时不需要确认弹窗');
 
   const profile = await get('/profile');
-  assert.match(profile.html, /每一段经历，都算数。/);
+  assert.match(profile.html, /我的职业档案/);
   assert.match(profile.html, /这里还没有职业证据/);
   assert.match(profile.html, /＋ 补录经历/);
   assert.match(profile.html, /href="\/pdf"/);
@@ -129,8 +129,8 @@ test('职业探索：经历输入 → 方向地图 → AI 访谈 → 候选确�
   assert.equal(reply.status, 303);
   assert.equal(reply.location, '/interview');
   const pending = await get('/interview');
-  assert.match(pending.html, /发现新的职业证据 · 待你确认/);
-  assert.match(pending.html, /查看完整回答/);
+  assert.match(pending.html, /选出的事实 · 是否保存？/);
+  assert.match(pending.html, /确认后，这条事实可用于其他岗位/);
   assert.match(pending.html, new RegExp(exploreAnswer));
   assert.match(pending.html, /待确认/);
   const confirm = formFields(pending.html, '/interview/confirm');
@@ -143,9 +143,9 @@ test('职业探索：经历输入 → 方向地图 → AI 访谈 → 候选确�
   assert.doesNotMatch(done.html, /action="\/interview\/ask"/);
 
   const profile = await get('/profile');
-  assert.match(profile.html, /<strong>1<\/strong><span>已确认证据<\/span>/);
+  assert.match(profile.html, /1 条已确认事实/);
   assert.match(profile.html, new RegExp(exploreAnswer));
-  assert.match(profile.html, /创建引用草稿/);
+  assert.match(profile.html, /收藏此证据版本/);
   assert.match(profile.html, /更正证据/);
 });
 
@@ -181,7 +181,7 @@ test('JD 模式：风险提示、岗位匹配、访谈确认、自动更新', as
   assert.equal(asked.status, 303);
   const questionPage = await get('/job');
   assert.match(questionPage.html, /已提问 1\/5/);
-  assert.match(questionPage.html, /哪些事情是你亲自做过的？/);
+  assert.match(questionPage.html, /本题要核对/);
   assert.match(questionPage.html, /继续探索 →/);
   assert.match(questionPage.html, /Excel|整理/);
   const answerForm = formFields(questionPage.html, '/interview/answer');
@@ -190,7 +190,7 @@ test('JD 模式：风险提示、岗位匹配、访谈确认、自动更新', as
   const replied = await post('/interview/answer', { fact: answer, turn: answerForm.turn });
   assert.equal(replied.status, 303);
   const withCandidate = await get('/job');
-  assert.match(withCandidate.html, /发现新的职业证据 · 待你确认/);
+  assert.match(withCandidate.html, /选出的事实 · 是否保存？/);
   assert.match(withCandidate.html, /确认并加入职业证据库/);
   assert.match(withCandidate.html, /待挖掘/, '确认前匹配仍为待挖掘');
 

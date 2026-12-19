@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDatabase, EvidenceStore } from '../src/store.ts';
 import { JobInterview } from '../src/job.ts';
 import type { Model } from '../src/job.ts';
-import { evidenceSupports, rewriteProblems } from '../src/evidence-guard.ts';
+import { denialFact, evidenceSupports, rewriteProblems } from '../src/evidence-guard.ts';
 
 const sqlFact = '我自己用SQL从埋点表拉过搜索和自选股的点击数据，按周对比过活跃情况，用来验证改版后流程有没有卡点。';
 const wechatFact = '也在部门内部的数据小课堂公众号上写过几篇指标解读';
@@ -161,4 +161,69 @@ test('简历要点回退：匹配没有引用任何证据时仍可整理出全�
   // 不会再出现“有已确认证据却报没有可用的已确认事实”
   assert.deepEqual(job.resume().map(row => row.text), ['工作里没有用SQL取过数', sqlFact]);
   assert.ok(job.resume().every(row => row.version === 1));
+});
+
+test('证书短回答先澄清具体证书，不把“有”写成职业证据', async t => {
+  const store = confirmedStore(t, []);
+  const model: Model = async () => { throw new Error('短回答澄清不应依赖模型'); };
+  const interview = new JobInterview(store, model, '英语专业四级或八级', '负责英文邮件');
+  interview.startDirection('持有专四或专八');
+  interview.question = {target:1, text:'是否取得专四或专八？'};
+  await interview.answer('有');
+  assert.match(interview.question?.text ?? '', /请写明你取得的是英语专业四级、八级/);
+  assert.equal(interview.pendingIds.length, 0);
+  assert.equal(store.list().length, 0);
+});
+
+test('否定性自述不作为正向能力证据：被引用时降级为待挖掘并清空引用', async t => {
+  const denial = '我没有写过 SQL，也不会 Python，数据都是各平台导出成 Excel 再处理的，没直接查过数据库。';
+  assert.equal(denialFact(denial), true);
+  assert.equal(denialFact('不过专门的SEO推广、关键词优化和付费投放我没做过，投放预算也不归我管。'), true);
+  assert.equal(denialFact(wechatFact), false);
+  assert.equal(denialFact('主要用的是微信公众号和企业微信客户社群。短视频和直播账号我没自己操盘过，主要是直播活动里做策划和邀约嘉宾。'), false);
+  const store = confirmedStore(t, [denial]);
+  const scripted = jobModel({
+    requirements: [
+      { text: '具备文案、沟通及数据工具使用能力', kind: 'task' },
+      { text: '熟练使用SQL', kind: 'task' },
+    ],
+    matches: [
+      { target: 1, state: 'direct', cards: [1] },
+      { target: 2, state: 'direct', cards: [1] },
+    ],
+    decide: () => ({ action: 'STOP' }),
+  });
+  const job = new JobInterview(store, scripted.model, '具备文案、沟通及数据工具使用能力；熟练使用SQL', '一段经历');
+  await job.start();
+  assert.deepEqual(job.matches.map(row => row.state), ['needs_exploration', 'needs_exploration']);
+  assert.deepEqual(job.matches.map(row => row.cards), [[], []]);
+});
+
+test('确认新证据重算时硬条件被误判“可迁移”：降级为待挖掘，不让整次确认报错回滚', async t => {
+  const db = openDatabase();
+  t.after(() => db.close());
+  const store = new EvidenceStore(db, { user: 'guard2', session: 'test' });
+  const [pendingId] = store.candidates(wechatFact, [wechatFact]);
+  const scripted = jobModel({
+    requirements: [
+      { text: '本科及以上', kind: 'eligibility' },
+      { text: '熟悉新媒体', kind: 'task' },
+    ],
+    matches: [
+      { target: 1, state: 'transferable', cards: [pendingId] },
+      { target: 2, state: 'direct', cards: [pendingId] },
+    ],
+    decide: () => ({ action: 'STOP' }),
+  });
+  const job = new JobInterview(store, scripted.model, '本科及以上；熟悉新媒体', '一段经历');
+  job.requirements = [
+    { id: 1, text: '本科及以上', kind: 'eligibility' },
+    { id: 2, text: '熟悉新媒体', kind: 'task' },
+  ];
+  job.pendingIds = [pendingId];
+  await job.review(pendingId, 1, true);
+  assert.equal(store.card(pendingId).status, 'confirmed');
+  assert.equal(job.matchCurrent, true);
+  assert.deepEqual(job.matches.map(row => row.state), ['needs_exploration', 'direct']);
+  assert.deepEqual(job.matches.map(row => row.cards), [[], [pendingId]]);
 });

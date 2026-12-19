@@ -10,7 +10,7 @@ import { JobInterview, exploreCareers } from './job.ts';
 import { mockJob } from './job-mock.ts';
 import { qwenModel } from './qwen.ts';
 import { runTask } from './tasks.ts';
-import { rewriteProblems } from './evidence-guard.ts';
+import { evidenceSupports, rewriteProblems } from './evidence-guard.ts';
 import { styles, clientScript } from './ui.ts';
 
 const real = process.argv.includes('--real') || process.env.CAREER_AGENT_REAL === '1';
@@ -337,11 +337,12 @@ function refreshNotice(extra: string) {
 function answerBlockHTML(input: string) {
   const { job } = ss();
   if (!job?.question) return '';
-  const options = answerOptions(job.jd);
-  return `${form('interview/answer', `<p class="label" style="margin-top:0">哪些事情是你亲自做过的？</p>
-    <div class="checks">${options.map(option => `<label class="chk"><input type="checkbox" name="choice" value="${escape(option)}"> ${escape(option)}</label>`).join('')}</div>
-    <label class="label" for="answer">也可以自己讲讲当时做了什么</label>
-    <textarea id="answer" name="fact" maxlength="900" rows="4" placeholder="说说具体情况……">${escape(job.lastAnswer ?? input ?? '')}</textarea>`, 0, 0, ' id="answerForm" data-keep data-loading="AI 正在理解你的回答…"')}
+  const requirement = job.requirements.find(item => item.id === job.question?.target);
+  const options = requirement?.kind === 'eligibility' ? [] : answerOptions(job.jd);
+  return `${form('interview/answer', `${requirement ? `<p class="tiny">本题要核对　${escape(requirement.text)}</p>` : ''}
+    ${options.length ? `<details><summary class="muted">展开回答提示</summary><div class="checks">${options.map(option => `<label class="chk"><input type="checkbox" name="choice" value="${escape(option)}"> ${escape(option)}</label>`).join('')}</div></details>` : ''}
+    <label class="label" for="answer">你的回答</label>
+    <textarea id="answer" name="fact" maxlength="900" rows="4" placeholder="回答上面的问题，尽量写清本人做过什么或取得哪项资格。">${escape(job.lastAnswer ?? input ?? '')}</textarea>`, 0, 0, ' id="answerForm" data-keep data-loading="AI 正在理解你的回答…"')}
   <div class="row between mt wrap-row">
     <button type="submit" form="answerForm" class="btn">继续探索 →</button>
     <div class="row wrap-row inline-actions">
@@ -357,9 +358,9 @@ function pendingCardsHTML() {
   return job.pendingIds.map(id => {
     const c = store.card(id);
     return `<article class="evidence pending-card">
-      <div class="row between wrap-row"><span class="pill amber">发现新的职业证据 · 待你确认</span><span class="tiny">E${c.evidence_id} · 待确认</span></div>
+      <div class="row between wrap-row"><span class="pill amber">选出的事实 · 是否保存？</span><span class="tiny">E${c.evidence_id} · 待确认</span></div>
       <p class="fact">${escape(c.fact)}</p>
-      <details><summary class="muted">查看完整回答</summary><p class="fact small-text">${escape(c.source)}</p></details>
+      <p class="tiny">确认后，这条事实可用于其他岗位的匹配和简历整理。</p>${c.source.trim() !== c.fact.trim() ? `<details><summary class="muted">查看原始回答</summary><p class="fact small-text">${escape(c.source)}</p></details>` : ''}
       <div class="row mt wrap-row">
         ${form('interview/confirm', '<button class="btn small">确认并加入职业证据库</button>', c.id, c.version, ' data-keep data-loading="正在保存证据并重新计算匹配…"')}
         ${form('interview/reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-keep data-loading="正在处理…"')}
@@ -386,13 +387,12 @@ function interviewControlsHTML(askLabel: string, input: string, intro: string, n
   return `<div class="notice">${noAskNote}</div>`;
 }
 function interviewEvidenceAside() {
-  const { job, store, interviewCardIds } = ss();
-  const pending = job ? job.pendingIds.map(id => store.card(id)) : [];
+  const { store, interviewCardIds } = ss();
+
   const confirmed = interviewCardIds
     .map(id => { try { return store.card(id); } catch { return null; } })
     .filter(c => c && c.status === 'confirmed').slice(-3).reverse();
   const blocks = [
-    ...pending.map(c => `<div class="evidence"><span class="pill amber">待确认</span><p class="fact">${escape(c!.fact)}</p><div class="tiny">尚未进入职业档案</div></div>`),
     ...confirmed.map(c => `<div class="evidence"><span class="pill">✓ 已确认</span><p class="fact">${escape(c!.fact)}</p><div class="tiny">E${c!.evidence_id}@${c!.version}</div></div>`),
   ];
   return blocks.length ? blocks.join('') : '<div class="evidence empty-evidence"><p class="muted" style="margin:0">尚无本轮已确认证据</p><div class="tiny">确认后的证据会显示在这里。</div></div>';
@@ -423,7 +423,7 @@ function renderInterview(input = '') {
     </div>
     <aside class="subtle side-evidence">
       <h3>本轮职业证据</h3>
-      <p class="muted">只展示本轮从回答中提取的事实。尚未确认的内容不会进入档案。</p>
+      <p class="muted">这里回顾本轮已保存的事实。</p>
       ${interviewEvidenceAside()}
     </aside>
   </div>`;
@@ -500,6 +500,11 @@ function renderJobMatch(view = '') {
       <h3>${escape(m.requirement.text)}</h3>
       <div class="muted">${m.requirement.kind === 'eligibility' ? '硬性任职条件' : '岗位任务或技能'}</div>
       <div class="line"></div>
+      ${!m.cards.length && m.requirement.kind === 'task' && (() => {
+        const clues = job.experience.split(/[；;。\n]/u).map(text => text.trim())
+          .filter(text => text.length >= 8 && evidenceSupports(m.requirement, text)).slice(0, 2);
+        return clues.length ? `<div class="subtle mb"><strong>原经历里有相关线索 · 待核对</strong>${clues.map(text => `<p class="fact">${escape(text)}</p>`).join('')}</div>` : '';
+      })()}
       <div class="label">可引用的已确认证据</div>
       ${m.cards.length ? m.cards.map(id => {
         const c = store.card(id);
@@ -613,7 +618,7 @@ function evidenceCard(c: ReturnType<EvidenceStore['card']>) {
     ${c.status === 'pending' ? (interviewPending
       ? `<div class="notice">这是当前访谈的待确认候选，请回到${mode === 'job' ? '「目标岗位」' : '「职业探索访谈」'}页面确认或拒绝。<a class="link" href="${mode === 'job' ? '/job' : '/interview'}">前往处理 →</a></div>`
       : `<div class="row wrap-row">${form('confirm', '<button class="btn small">确认</button>', c.id, c.version, ' data-keep data-loading="正在确认证据…"')}${form('reject', '<button class="btn alt small">拒绝</button>', c.id, c.version, ' data-keep data-loading="正在处理…"')}</div>`) : ''}
-    ${c.status === 'confirmed' ? `${form('draft', '<button class="btn alt small">创建引用草稿</button>', c.id, 0, ' data-keep data-loading="正在创建引用草稿…"')}
+    ${c.status === 'confirmed' ? `${form('draft', '<button class="btn alt small">收藏此证据版本</button>', c.id, 0, ' data-keep data-loading="正在收藏此证据版本…"')}
       <details class="mt"><summary class="muted">更正证据</summary>${form('revise', `<label class="label mt" for="edit-${c.id}">更正后的完整事实</label>
         <textarea id="edit-${c.id}" name="fact" required maxlength="2000" rows="3">${escape(c.fact)}</textarea>
         <button class="btn alt small">提交更正候选</button>
@@ -621,7 +626,7 @@ function evidenceCard(c: ReturnType<EvidenceStore['card']>) {
   </article>`;
 }
 function renderProfile(input = '') {
-  const { store } = ss();
+  const { store, exploration } = ss();
   const cards = store.list();
   const confirmedCount = cards.filter(c => c.status === 'confirmed').length;
   const groups = profileGroups(cards);
@@ -630,19 +635,17 @@ function renderProfile(input = '') {
   const list = groups.length
     ? groups.map(([name, items], groupIndex) => {
         const confirmed = items.filter(c => c.status === 'confirmed').length;
-        return `<details class="card group mb" id="group-${groupIndex}"${groups.length <= 3 ? ' open' : ''}>
-          <summary><span class="sum-row"><span class="group-title" title="${escape(name)}">${escape(name.length > 70 ? name.slice(0, 70) + '…' : name)}</span><span class="pill gray">${items.length} 条 · ${confirmed} 条已确认</span></span></summary>
+        return `<details class="card group mb" id="group-${groupIndex}">
+          <summary><span class="sum-row"><span class="group-title" title="${escape(name)}">${escape(name.length > 28 ? name.slice(0, 28) + '…' : name)}</span><span class="pill gray">${items.length} 条 · ${confirmed} 条已确认</span></span></summary>
           <div class="mt">${items.map(c => evidenceCard(c)).join('')}</div>
         </details>`;
       }).join('')
     : `<div class="card mb"><h3 style="margin-top:0">这里还没有职业证据</h3><p class="muted">可以从一段真实经历开始探索，也可以直接补录一段经历或导入 PDF 简历；确认后的事实才会进入职业档案。</p><div class="row wrap-row"><a class="btn" href="/explore">从一段经历开始 →</a><a class="btn alt" href="/pdf">导入 PDF 简历</a></div></div>`;
   return `<p class="eyebrow">MY CAREER JOURNEY</p>
-  <h1 class="h1">每一段经历，都算数。</h1>
-  <p class="lead">管理有来源、有版本的职业证据，并把它们运用到未来的职业选择中。</p>
-  <div class="two mb">
-    <div class="stat"><strong>${groups.length}</strong><span>个人经历来源</span></div>
-    <div class="stat"><strong>${confirmedCount}</strong><span>已确认证据</span></div>
-  </div>
+  <h1 class="h1">我的职业档案</h1>
+  <p class="lead">回看探索方向和你确认过的经历。找到想投的岗位后，可以用这些经历匹配岗位、整理简历。</p>
+  <p class="muted mb">${groups.length} 段经历 · ${confirmedCount} 条已确认事实</p>
+  ${exploration?.cards.length ? `<section class="card mb"><h3>最近一次探索的职业方向</h3>${exploration.cards.map(card => `<details class="mt"><summary>${escape(card.title)}</summary><p>${escape(card.focus)}</p><p class="muted">经历依据　${escape(card.basis)}</p></details>`).join('')}<p class="mt"><a href="/explore">回到职业方向地图 →</a></p></section>` : ''}
   <div class="row between mb wrap-row">
     <h3 style="margin:0">我的经历与职业证据</h3>
     <div class="row wrap-row">
@@ -658,10 +661,10 @@ function renderProfile(input = '') {
       <p class="tiny mt" style="margin-bottom:0">新增后会先成为“待确认”候选，确认后才会进入正式证据库；确认新证据会使当前岗位匹配变为待更新。</p>`, 0, 0, ' data-keep data-loading="正在生成候选…"')}</div>
   </details>
   ${list}
-  <h3 class="mt">引用草稿</h3>
+
   ${drafts.length
-    ? `<div class="card">${drafts.map(d => `<div class="evidence draft-row"><div class="row between wrap-row"><span class="pill ${d.needs_review ? 'amber' : ''}">${d.needs_review ? '待复核' : '引用有效'}</span><span class="tiny">E${d.evidence_id}@${d.version}</span></div><p class="fact" style="margin-bottom:0">${escape(d.text)}</p></div>`).join('')}</div>`
-    : '<div class="card"><p class="muted" style="margin:0">确认一条事实后，就可以在证据卡上“创建引用草稿”，用于记录要引用的版本。</p></div>'}
+    ? `<details class="card mt"><summary>收藏的证据版本 · ${drafts.length} 条</summary>${drafts.map(d => `<div class="evidence draft-row"><div class="row between wrap-row"><span class="pill ${d.needs_review ? 'amber' : ''}">${d.needs_review ? '待复核' : '引用有效'}</span><span class="tiny">E${d.evidence_id}@${d.version}</span></div><p class="fact" style="margin-bottom:0">${escape(d.text)}</p></div>`).join('')}</details>`
+    : ''}
   <h3 class="mt">继续发现更多可能</h3>
   <div class="two">
     <article class="card"><h3 style="margin-top:0">✧ 探索职业方向</h3><p class="muted">以新的真实经历发现更多可能。</p><a class="btn alt" href="/explore">继续探索 →</a></article>
@@ -942,18 +945,18 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         }
         session.store.resumeLines(session.job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
         const rows = session.store.resumeLines(session.job.sessionId, []) as Array<Record<string, any>>;
-        let skipped = 0;
+        let skipped = 0; let updated = 0;
         for (const line of output.lines) {
           const card = confirmedCards.find(item => item.id === line.id);
           const row = rows.find(item => item.evidence_id === card?.evidence_id && item.version === card?.version);
           if (!row || row.status !== 'confirmed' || row.text === line.text.trim()) continue;
           // 程序侧忠实度检查：改写出现来源没有的数字或效果结论时，整条不采用，保留原要点。
           if (rewriteProblems(card.fact, line.text.trim()).length) { skipped++; continue; }
-          session.store.editLine(session.job.sessionId, Number(row.id), Number(row.revision), line.text.trim(), false);
+          session.store.editLine(session.job.sessionId, Number(row.id), Number(row.revision), line.text.trim(), false); updated++;
         }
         session.resumeNotice = skipped
           ? `有 ${skipped} 条 AI 改写加入了证据未支持的数字或效果结论，已保留原要点，未采用该改写。`
-          : null;
+          : updated ? `已改写 ${updated} 条要点，请在上方核对后再复制。` : '本次改写没有产生不同的要点，已保留现有内容。';
         res.writeHead(303, { Location: '/resume' }).end();
         return;
       }
