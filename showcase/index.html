@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Career Agent｜AI 产品设计与实践</title>
+<style>
+:root{--green:#153f35;--muted:#527565;--paper:#faf9f5;--line:#dce1da;--ink:#25372f;--white:#fff;--soft:#e8eee7}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 system-ui,'Noto Sans SC',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--green);text-decoration:none}button{font:inherit}
+.app{display:grid;grid-template-columns:252px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;background:#f2f5ef;border-right:1px solid var(--line);padding:26px 16px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px 26px;border-bottom:1px solid var(--line)}
+.mark{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--green);color:var(--paper);display:grid;place-items:center;font-size:22px;font-weight:700}
+.brand b{display:block;font-size:14px;letter-spacing:.06em;color:var(--green)}.brand small{display:block;font-size:9px;letter-spacing:.16em;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:1px;padding-top:10px;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.nav .grp{font-size:10px;font-weight:600;letter-spacing:.16em;color:#8b9b91;padding:14px 10px 5px;line-height:1.4}
+.nav .grp:first-child{padding-top:2px}
+.nav button{display:flex;align-items:baseline;gap:9px;width:100%;text-align:left;border:0;background:transparent;color:#2c3f36;border-radius:10px;padding:8px 10px;cursor:pointer;line-height:1.4}
+.nav button .n{flex:0 0 auto;font-size:13px;color:#74867b;font-variant-numeric:tabular-nums}
+.nav button .t{font-size:14px;color:inherit;font-weight:400}
+.nav button:hover{background:rgba(21,63,53,.06)}
+.nav button.on{background:#e2eae2;color:var(--green)}
+.nav button.on .n{color:var(--green);font-weight:600}
+.nav button.on .t{font-weight:600}
+.side-foot{margin-top:auto;border-top:1px solid var(--line);padding:16px 8px 0;color:var(--muted);font-size:11px;line-height:1.6}
+main{padding:0 34px 40px;min-width:0}
+.top{height:66px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.crumb{font-size:12px;color:var(--muted)}.crumb b{color:var(--green)}
+.top-actions{display:flex;gap:8px}.pill{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:7px 13px;font-size:12px;color:var(--green);cursor:pointer}
+.pill.go{background:var(--green);color:var(--paper);border-color:var(--green)}
+.chapter{display:none}.chapter.on{display:block}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:26px;background:var(--white);border:1px solid var(--line);border-radius:20px;padding:36px 38px}
+.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--muted);font-weight:700}
+h1{font-size:clamp(36px,5vw,58px);color:var(--green);margin:14px 0 4px;line-height:1.15;letter-spacing:-.02em}
+h2{font-size:19px;color:var(--green);margin:30px 0 12px}h3{font-size:15px;color:var(--green);margin:0 0 6px}
+.slogan{font-size:26px;color:var(--green);font-weight:650;margin:8px 0 2px}.en{font-size:13px;color:var(--muted);letter-spacing:.04em}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.meta span{background:var(--soft);color:var(--green);border-radius:999px;padding:5px 12px;font-size:12px}
+.snapshot{background:var(--soft);border-radius:16px;padding:22px;align-self:start}.snapshot h3{font-size:12px;letter-spacing:.1em}
+.snapshot dl{margin:0;display:grid;grid-template-columns:76px 1fr;gap:11px 10px;font-size:13px}
+.snapshot dt,.decision dt{color:var(--muted)}.snapshot dd,.decision dd{margin:0;color:var(--green);font-weight:600}
+.leadbig{font-size:16px;color:#415a4e;max-width:82ch;margin:12px 0 0}.hint{font-size:12px;color:var(--muted);margin:8px 0 14px}
+.quote{font-size:12px;color:var(--muted);border-left:2px solid var(--line);padding-left:12px;margin:12px 0}
+.cap,.grid2,.grid3,.paths{display:grid;gap:12px}.cap{grid-template-columns:repeat(4,minmax(0,1fr))}.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}.paths{grid-template-columns:repeat(3,minmax(0,1fr))}
+.panel,.cap article,.paths article{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px}
+.cap .i{font-size:11px;color:var(--muted);letter-spacing:.1em}.cap p,.panel p,.paths span{font-size:12px;color:var(--muted);margin:0}
+.panel ul{margin:0;padding-left:18px}.panel li{font-size:13px;margin:8px 0;color:#415a4e}
+.paths article{background:var(--soft)}.paths b{display:block;color:var(--green);font-size:13px}
+.keys{display:flex;flex-wrap:wrap;gap:8px}.keys span{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--green)}
+.entry{margin-top:14px;background:var(--green);color:var(--paper);border-radius:16px;padding:22px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.entry h3{color:var(--paper);font-size:16px}.entry p{margin:0;font-size:12px;opacity:.8}.entry a{background:var(--paper);color:var(--green);border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;white-space:nowrap}
+.thinking{margin:18px 0;background:var(--soft);border-left:4px solid var(--green);border-radius:12px;padding:18px 22px}
+.thinking .q{font-size:11px;letter-spacing:.1em;color:var(--muted)}.thinking h3{font-size:19px;margin:6px 0}.thinking p{font-size:13px;margin:0;color:#415a4e}
+.status{display:inline-block;font-size:10px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--muted);margin-left:8px;vertical-align:middle}
+.status.fact{color:var(--green);border-color:#a9c4b2;background:var(--white)}.status.design{color:#5c6b45;border-color:#c8d2b4;background:var(--white)}.status.todo{border-style:dashed}
+.tw{overflow:auto}.mt{width:100%;border-collapse:collapse;font-size:13px;background:var(--white);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mt td,.mt th{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}.mt th{background:var(--soft);color:var(--green);font-size:12px}.mt tr:last-child td{border-bottom:0}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tabs button{border:1px solid var(--line);background:var(--white);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:12px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--green);color:var(--paper);border-color:var(--green)}
+details.more{border:1px solid var(--line);border-radius:12px;background:var(--white);padding:13px 18px;margin:10px 0}
+details.more summary{cursor:pointer;font-weight:650;color:var(--green);font-size:13px}details.more p,details.more li{font-size:13px;color:#415a4e}
+.flow{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:14px 0}.flow .node{flex:1 1 130px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.flow .node b{display:block;font-size:11px;color:var(--muted);letter-spacing:.08em}.flow .node strong{display:block;font-size:14px;color:var(--green);margin:5px 0}.flow .node span{font-size:12px;color:var(--muted)}
+.flow .arw{align-self:center;color:var(--muted);font-size:16px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}.duo-col .contrib,.duo-col .cap2{grid-template-columns:repeat(2,minmax(0,1fr))}.duo-col .contrib article,.duo-col .cap2 article{padding:15px 16px;min-height:0}.duo-col h2{margin-top:0}.duo-col,.duo-col .contrib,.duo-col .cap2{min-width:0}.duo-col .contrib article,.duo-col .cap2 article{min-width:0;overflow-wrap:anywhere}.lane{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px}
+.lane .tagline{font-size:11px;color:var(--muted);letter-spacing:.08em}.lane ol{padding-left:18px;margin:10px 0;font-size:13px;color:#415a4e}
+.bank{background:var(--green);color:var(--paper);border-radius:14px;padding:16px;text-align:center;margin:10px 0}.bank strong{display:block;font-size:15px}.bank span{font-size:12px;opacity:.82}
+.arch{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin:18px 0}
+.arch-lb{font-size:10px;letter-spacing:.16em;color:var(--muted);font-weight:700;text-align:center;margin-bottom:18px}
+.arch-flow{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:10px}
+.arch-stage{flex:1 0 128px;min-width:128px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:13px 9px;display:flex;flex-direction:column;gap:6px}
+.arch-stage.dark{background:var(--green);border-color:var(--green)}
+.arch-stage .st-t{font-size:12px;font-weight:700;color:var(--green);text-align:center;line-height:1.3}
+.arch-stage.dark .st-t{color:var(--paper)}
+.arch-stage .st-sub{background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:8px 5px;font-size:11px;color:var(--ink);text-align:center;line-height:1.35}
+.arch-stage .st-sub small{display:block;font-weight:400;color:var(--muted);font-size:9px;margin-top:2px}
+.arch-stage.dark .st-sub{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.2);color:var(--paper)}
+.arch-stage.dark .st-sub small{color:var(--paper);opacity:.85}
+.arch-stage .st-cap{font-size:9px;color:var(--muted);text-align:center;line-height:1.4;margin-top:2px}
+.arch-stage .st-big{font-size:12px;font-weight:700;color:var(--paper);text-align:center;line-height:1.35}
+.arch-stage .st-big span{display:block;font-weight:400;font-size:9px;opacity:.85;margin-top:3px}
+.arch-arrow{flex:0 0 24px;display:grid;place-items:center;color:var(--green);font-size:18px;font-weight:700}
+.arch-note{font-size:11px;color:var(--muted);text-align:center;margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}
+pre{background:#f2f5ef;border:1px solid var(--line);border-radius:10px;padding:13px;font-size:12px;white-space:pre-wrap;color:var(--green);overflow:auto}
+.decision{border:1px solid var(--line);border-radius:14px;background:var(--white);padding:16px 18px;margin:0}.decision dl{display:grid;grid-template-columns:82px 1fr;gap:7px 12px;font-size:13px;margin:0}.decision dd{font-weight:400;color:#415a4e}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.shots figure{margin:0}.shots img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:var(--white)}.shots figcaption{font-size:11px;color:var(--muted);margin-top:5px}
+.soon{background:var(--white);border:1px solid var(--line);border-radius:20px;padding:44px 40px}.soon h2{font-size:26px;margin:10px 0}.soon .tag{font-size:11px;letter-spacing:.14em;color:var(--muted)}
+footer{margin-top:26px;text-align:center;font-size:11px;color:var(--muted)}
+.identity{display:inline-block;font-size:13px;color:var(--green);font-weight:650;background:var(--soft);border-radius:999px;padding:6px 14px;margin-bottom:14px}
+.identity i{font-style:normal;color:var(--muted);margin:0 3px}
+.author-card{margin:16px 8px 0;padding:16px 16px 14px;background:var(--green);border:1px solid #0f3329;border-radius:14px;box-shadow:0 10px 22px rgba(21,63,53,.22)}
+.author-card b{display:block;font-size:18px;line-height:1.3;color:var(--paper);letter-spacing:.02em}
+.author-card span{display:block;font-size:11px;color:#d6e3da;line-height:1.6;margin-top:2px}
+.author-card .contact{margin-top:11px;padding-top:10px;border-top:1px solid rgba(250,249,245,.22);font-size:11px;line-height:1.7;color:#e8f0ea}
+.author-card .contact em{display:block;font-style:normal;font-size:10px;letter-spacing:.12em;color:#9db8a9;margin-bottom:2px}
+.author-card .contact a{color:var(--paper);font-weight:600}
+.author-card .contact a:hover{text-decoration:underline}
+.hero-visual{align-self:center;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.hero-visual img{width:100%;max-height:260px;object-fit:contain;object-position:top;display:block;border-radius:8px;background:var(--white)}
+.hero-visual span{display:block;font-size:10px;color:var(--muted);margin-top:8px}
+.cap .thumb{height:88px;overflow:hidden;border-radius:8px;margin-bottom:10px;background:var(--soft)}
+.cap .thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.contrib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.contrib article{position:relative;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px 20px;min-height:134px}
+.contrib .ic,.cap2 .ic{width:26px;height:26px;color:var(--green);display:block}
+.contrib .no{position:absolute;right:18px;top:18px;font-size:12px;color:#9aa89f;font-variant-numeric:tabular-nums}
+.contrib h3,.cap2 h3{font-size:15px;margin:12px 0 6px;color:var(--green);font-weight:700}
+.contrib p,.cap2 p{font-size:12.5px;color:#415a4e;line-height:1.6;margin:0}
+.cap2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cap2 article{background:var(--soft);border:1px solid #dbe5d8;border-radius:14px;padding:16px 20px}
+.cap2 h3{margin:10px 0 5px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--green);font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.side-foot a{color:var(--green);font-weight:650}
+.survey{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:24px 26px;margin:14px 0}
+.survey-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.survey h3{font-size:17px;font-weight:700;margin:0;color:var(--ink)}.survey .n{font-size:12px;color:var(--muted);white-space:nowrap}
+.brow{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin-top:14px}.brow .lb{font-size:14px;color:#243b30}.brow .vl{font-size:17px;font-weight:750;color:var(--ink);align-self:center;font-variant-numeric:tabular-nums}
+.brow .track{grid-column:1/-1;height:9px;border-radius:999px;background:#eef1ed;overflow:hidden}.brow .fill{height:100%;border-radius:999px;background:#5f8f75}
+.survey.deep .brow .fill{background:var(--green)}.survey .sep{height:1px;background:var(--line);margin:22px 0 0}
+.foot{font-size:11px;color:var(--muted);margin:14px 0 0;line-height:1.6}
+.deep h4{font-size:14px;color:var(--green);margin:16px 0 6px;font-weight:700}
+.deep h4:first-child{margin-top:4px}
+.deep p{font-size:13px;color:#415a4e;line-height:1.78;margin:8px 0}
+.deep ul{margin:8px 0;padding-left:18px}
+.deep li{font-size:13px;color:#415a4e;margin:7px 0;line-height:1.7}
+.deep strong{color:var(--green);font-weight:650}
+.deep pre{margin:10px 0}
+.decision+.deep{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.deco-note{font-size:11px;color:var(--muted);margin:12px 0 0;border-top:1px solid var(--line);padding-top:10px;line-height:1.6}
+@media(max-width:900px){.cap{grid-template-columns:repeat(2,minmax(0,1fr))}.hero,.grid3,.paths,.shots{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr 1fr}.vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.dec-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.vgrid{grid-template-columns:1fr}.pg{grid-template-columns:auto 1fr}.pg .st{grid-column:2;justify-self:start;margin-top:2px}.proto-card .ph img{max-height:230px;object-fit:cover;object-position:top}.duo{gap:10px}.duo-col .contrib,.duo-col .cap2{grid-template-columns:1fr;gap:8px}.duo-col .contrib article,.duo-col .cap2 article{padding:10px 10px;min-height:0}.duo-col h2{font-size:15px}.duo-col h3{font-size:12px;margin:7px 0 3px}.duo-col .contrib .ic,.duo-col .cap2 .ic{width:20px;height:20px}.duo-col .contrib .no{right:10px;top:10px;font-size:10px}.duo-col p{font-size:11px;line-height:1.5}.app{grid-template-columns:1fr}aside{position:static;height:auto;padding:14px 16px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding-bottom:12px}.nav{flex:0 0 auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding-top:12px;padding-bottom:0;gap:6px;min-width:0;max-width:100%}.nav .grp{display:none}.nav button{flex:0 0 auto;width:auto;white-space:nowrap;padding:6px 10px}.nav button .t{font-size:12.5px}.side-foot{display:none}aside{min-width:0}main{padding:0 16px 30px;min-width:0}.top{margin-bottom:16px;height:auto;min-height:56px;padding:10px 0;flex-wrap:wrap}.crumb{font-size:11px}.top-actions .pill.go{padding:6px 10px;font-size:11px}.hero{padding:24px 20px;grid-template-columns:1fr}.cap,.grid2,.grid3,.paths,.shots{grid-template-columns:1fr}.entry{align-items:flex-start;flex-direction:column}.decision dl{grid-template-columns:70px 1fr}.arch{padding:16px 14px}.arch-lb{font-size:9px}.identity{font-size:11px;padding:5px 10px}.stats{grid-template-columns:1fr}.hero-visual img{max-height:220px}}
+
+/* v3 additions: 11-chapter nav, value / decisions / progress / prototype blocks */
+aside{overflow-y:auto}
+.brand{padding-bottom:18px}
+.nav{padding-top:8px;padding-bottom:8px}
+.nav .grp{padding:13px 10px 5px}
+.nav button{padding:7px 10px;gap:9px}
+.nav button .n{font-size:12.5px}
+.nav button .t{font-size:13.5px;line-height:1.35}
+.author-card{flex:0 0 auto;padding:14px 16px 12px}
+.vgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.vgrid article{background:var(--soft);border:1px solid #dbe5d8;border-radius:14px;padding:16px 18px;min-width:0}
+.vgrid .ic{width:24px;height:24px;color:var(--green);display:block}
+.vgrid h3{font-size:14px;margin:10px 0 5px}
+.vgrid p{font-size:12.5px;color:#415a4e;line-height:1.6;margin:0}
+.vgrid .k{display:inline-block;font-size:10px;letter-spacing:.1em;color:var(--muted);margin-top:8px;font-weight:700}
+.dec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dec-card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.dec-card .no{font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.dec-card h3{font-size:15px;margin:6px 0 6px}
+.dec-card p{font-size:12.5px;color:#415a4e;line-height:1.65;margin:0}
+.dec-card .why{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px;color:var(--green)}
+.pg-list{display:grid;gap:8px}
+.pg{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px 13px}
+.pg .dot{width:9px;height:9px;border-radius:50%;background:var(--green);flex:0 0 9px}
+.pg.wait .dot{background:#c9d3c8}
+.pg.todo .dot{background:var(--white);border:1.5px dashed #9fb2a5}
+.pg .tx b{display:block;font-size:13px;color:var(--ink);line-height:1.4}
+.pg .tx span{display:block;font-size:11.5px;color:var(--muted);line-height:1.5}
+.st{font-size:10px;border-radius:999px;padding:2px 8px;white-space:nowrap;border:1px solid var(--line);color:var(--muted);background:var(--white)}
+.st.done{background:var(--green);color:var(--paper);border-color:var(--green)}
+.st.wip{background:var(--soft);color:var(--green);border-color:#b9cdbf}
+.st.todo{border-style:dashed}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--green);color:var(--paper);border-radius:10px;padding:10px 16px;font-size:13px;font-weight:650;white-space:nowrap}
+.cta:hover{background:#1c5043}
+.sim-note{background:#f7f2e7;border:1px solid #e3d5b7;border-radius:12px;padding:12px 15px;font-size:12.5px;color:#5f4a20;line-height:1.65;margin:12px 0}
+.sim-note b{color:#4a3814}
+.proto-card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:14px;align-self:start;box-shadow:0 10px 26px rgba(21,63,53,.07);min-width:0}
+.proto-card .ph{display:block;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.proto-card .ph img{display:block;width:100%;height:auto}
+.proto-card h3{font-size:15px;margin:12px 2px 4px}
+.proto-card p{font-size:12px;color:var(--muted);margin:0 2px 12px;line-height:1.6}
+.proto-card .row2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 2px}
+.proto-card .mini{font-size:10.5px;color:var(--muted)}
+.pathway{border:1px solid var(--line);border-radius:14px;background:var(--white);padding:14px 16px;margin:10px 0;min-width:0}
+.pathway .pt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:var(--green);margin-bottom:8px}
+.pathway .pt .status{margin-left:0}
+.pathway .flow{margin:0}
+.pathway .flow .node{flex:1 1 96px;padding:10px 11px}
+.pathway .flow .node strong{font-size:12.5px;margin:3px 0}
+.pathway .flow .node span{font-size:11px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.swatches span{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:#415a4e;border:1px solid var(--line);background:var(--white);border-radius:999px;padding:4px 10px 4px 5px}
+.swatches i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.08);display:inline-block}
+.soon-mini{background:var(--white);border:1px dashed #b9c8bc;border-radius:14px;padding:16px 18px;min-width:0}
+.soon-mini h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px;margin:0 0 6px}
+.log-card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0;overflow-wrap:anywhere}
+.log-card h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14.5px;margin:0 0 6px}
+.log-card p{font-size:12.5px;color:#415a4e;line-height:1.65;margin:0}
+.log-card .fill{height:auto;border-radius:0;background:none;margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.6;padding-top:8px;border-top:1px dashed var(--line)}
+.log-card .status{margin-left:0}
+.soon-mini p{font-size:12.5px;color:#415a4e;line-height:1.65;margin:0}
+.soon-mini .fill{margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.6;padding-top:8px;border-top:1px dashed var(--line)}
+.soon-mini .status{margin-left:0}
+.vgrid article{min-width:0;overflow-wrap:anywhere}
+.dec-card,.panel,.soon-mini,.pg,.proto-card{overflow-wrap:anywhere}
+@media(min-width:721px) and (max-height:840px){aside{padding-top:16px;padding-bottom:14px}.brand{padding-bottom:12px}.nav{padding-top:6px;padding-bottom:4px;gap:1px}.nav .grp{padding:9px 10px 4px}.nav button{padding:5px 10px}.author-card{padding:12px 14px 11px;margin-top:8px}}
+@media(max-width:900px){.vgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.dec-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.vgrid{grid-template-columns:1fr 1fr}.pg{grid-template-columns:auto 1fr}.pg .st{grid-column:2;justify-self:start;margin-top:2px}.proto-card .ph img{max-height:230px;object-fit:cover;object-position:top}}
+@media(max-width:720px){.pathway .arw{display:none}}
+</style>
+<div class="app">
+<aside>
+  <div class="brand"><div class="mark">◈</div><div><b>CAREER AGENT</b><small>AI 产品设计与实践 / 2026</small></div></div>
+  <div class="nav" id="nav" aria-label="章节导航">
+    <div class="grp">OVERVIEW</div>
+    <button class="on" data-ch="ch00"><span class="n">00</span><span class="t">项目总览</span></button>
+    <div class="grp">DISCOVERY</div>
+    <button data-ch="ch01"><span class="n">01</span><span class="t">需求洞察</span></button>
+    <button data-ch="ch02"><span class="n">02</span><span class="t">需求分析</span></button>
+    <button data-ch="ch03"><span class="n">03</span><span class="t">用户研究</span></button>
+    <button data-ch="ch04"><span class="n">04</span><span class="t">竞品分析</span></button>
+    <div class="grp">PRODUCT DESIGN</div>
+    <button data-ch="ch05"><span class="n">05</span><span class="t">产品定义</span></button>
+    <button data-ch="ch06"><span class="n">06</span><span class="t">PRD</span></button>
+    <button data-ch="ch07"><span class="n">07</span><span class="t">原型设计</span></button>
+    <div class="grp">AI &amp; DELIVERY</div>
+    <button data-ch="ch08"><span class="n">08</span><span class="t">AI 系统设计</span></button>
+    <button data-ch="ch09"><span class="n">09</span><span class="t">产品落地</span></button>
+    <button data-ch="ch10"><span class="n">10</span><span class="t">测试与迭代</span></button>
+  </div>
+  <div class="author-card"><b>项目作者</b><span>2028 届 · 西南财经大学<br>经管国际化<br>应聘 AI 方向实习</span><div class="contact"><a href="https://github.com/wuweidys/career-agent">GitHub ↗</a></div></div>
+</aside>
+<main>
+  <div class="top"><div class="crumb">作品集 / <b id="crumb">00 项目总览</b></div><div class="top-actions"><a class="pill" href="prototype-v5.html" target="_blank" rel="noopener">试用 Demo ↗</a><a class="pill go" href="#ch00" onclick="show('ch00');return false">项目总览</a></div></div>
+
+  <section class="chapter on" id="ch00">
+    <div class="hero">
+      <div>
+        <div class="identity">项目作者<i>·</i>2028 届<i>·</i>西南财经大学 经管国际化<i>·</i>应聘 AI 方向实习</div>
+        <div class="eyebrow">00 / PROJECT OVERVIEW</div>
+        <h1>Career Agent</h1>
+        <div class="slogan">AI 产品设计与实践</div>
+        <div class="en">AI Product Design &amp; Practice · 一段经历，无限可能。</div>
+        <p style="margin:14px 0 0;color:#415a4e;max-width:47ch">一个帮助大学生从真实经历中发现职业价值、积累经用户确认的职业证据，并把证据用于职业方向探索与目标岗位匹配的 AI 产品项目。我是产品发起人与设计者，经历从需求研究、产品与 AI 系统设计到 V5.0 原型、首轮前端与真实模型 MVP 验证的完整过程。</p>
+        <div class="meta"><span>产品发起人 · 产品设计</span><span>独立 AI 产品项目</span><span>AI 辅助研发</span><span>真实模型 MVP 已验证</span><span>项目周期：2026.12</span></div>
+      </div>
+      <div class="proto-card">
+        <a class="ph" href="prototype-v5.html" target="_blank" rel="noopener"><img src="design/v5/p01_home.png" alt="Career Agent V5.0 交互原型双入口首页"></a>
+        <h3>V5.0 交互原型 · 体验入口</h3>
+        <p>从「我是金融专业的学生」开始，选一次分工，看看追问、岗位方向和简历要点如何变化。模拟访谈，无需上传简历。</p>
+        <div class="row2"><a class="cta" href="prototype-v5.html" target="_blank" rel="noopener">开始 30 秒体验 →</a><a class="mini" href="demo.mp4">观看演示视频 ↗</a></div>
+      </div>
+    </div>
+
+    <h2>产品价值</h2>
+    <p class="leadbig" style="font-size:15px">求职者的困难往往不只是“简历写得不够好”，而是真实做过的事没有被识别、确认和复用。Career Agent 把“追问—确认—引用”做成产品主线，让职业探索与岗位匹配共享同一套可追溯的事实基础。</p>
+    <div class="vgrid">
+      <article><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span class="k">FOR EXPLORERS</span><h3>看见可探索的方向</h3><p>从一段真实经历出发，给出带原文依据的职业方向与待核实主题，不必先有一份“像样”的简历。</p></article>
+      <article><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span class="k">FOR TARGETING</span><h3>核对岗位要求与证据</h3><p>对照 JD 逐项说明已有证据、待挖掘与真实缺口，不用虚假的匹配总分制造确定感。</p></article>
+      <article><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg><span class="k">LONG-TERM VALUE</span><h3>沉淀可复用的事实</h3><p>把经用户确认的经历沉淀为职业证据库，换一个岗位时重新解释相关性，而不是从头改写。</p></article>
+      <article><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span class="k">AI PRODUCT VALUE</span><h3>让 AI 只做该做的事</h3><p>模型负责理解、追问与候选提取；事实确认、写入和版本由用户与程序负责，降低编造风险。</p></article>
+    </div>
+
+    <h2>核心设计决策</h2>
+    <p class="hint">来自 V5.0 原型设计记录的关键取舍；完整决策表、备选方案与选择理由见 <a href="#ch07" onclick="show('ch07');return false">07 原型设计</a>。</p>
+    <div class="dec-grid">
+      <div class="dec-card"><span class="no">DECISION 01</span><h3>双入口任务选择，而不是一条长流程到底</h3><p>首页先让用户选择“探索职业方向”或“分析目标岗位”，两条路径共享追问与证据库：探索型不必先写简历，目标型不必先做职业测评。</p><span class="why">理由：两类用户动机不同，统一入口会强迫用户完成无关步骤。</span></div>
+      <div class="dec-card"><span class="no">DECISION 02</span><h3>用户确认后才写入证据库，AI 只提取原文候选</h3><p>访谈中的候选证据逐条展示原文、来源与状态，用户确认或拒绝后才进入职业档案；AI 概括不会直接当成用户原话。</p><span class="why">理由：事实必须可追溯，未经确认的内容不能被简历引用。</span></div>
+      <div class="dec-card"><span class="no">DECISION 03</span><h3>AI 访谈“左侧对话 + 右侧本轮证据”，一次一个主操作</h3><p>桌面端约 70% 聊天区、30% 证据面板；输入区给主题相关提示与自由文本，跳过、否认、结束等次要动作弱化。</p><span class="why">理由：兼顾自然对话体验与可见成果，减少同时决策的负担。</span></div>
+      <div class="dec-card"><span class="no">DECISION 04</span><h3>用“要求 × 证据状态”代替总分匹配率</h3><p>JD 分析逐项呈现要求、证据状态与原文出处，不展示没有依据的百分比或录用预测。</p><span class="why">理由：当前输入不支持精确概率，虚假精确感会损害信任。</span></div>
+    </div>
+
+    <div class="duo">
+      <div class="duo-col">
+<h2>我的个人贡献</h2>
+    <div class="contrib">
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='6'/><path d='M20 20l-4.2-4.2'/></svg><span class="no">01</span><h3>需求洞察</h3><p>从真实求职案例识别经历遗漏与重复修改简历的痛点，开展探索性问卷调查与设计参考。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/></svg><span class="no">02</span><h3>产品设计</h3><p>设计双入口业务流程、职业可能性地图及共享证据库，明确功能优先级，形成交互设计板与PRD。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><circle cx='6' cy='4' r='2'/><circle cx='18' cy='12' r='2'/><circle cx='6' cy='20' r='2'/><path d='M6 6v12M8 4h4a4 4 0 0 1 4 4v2M8 20h4a4 4 0 0 0 4-4v-2'/></svg><span class="no">03</span><h3>AI系统设计</h3><p>参与Agent动态决策、Workflow编排、Context Engineering及用户事实确认机制设计。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M9 7l-5 5 5 5M15 7l5 5-5 5'/></svg><span class="no">04</span><h3>研发协作</h3><p>使用AI编程工具推进MVP开发，参与技术方案简化与交互设计还原。</p></article>
+    </div>
+      </div>
+      <div class="duo-col">
+<h2>核心产品能力</h2>
+    <div class="cap2">
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><circle cx='12' cy='12' r='5'/><circle cx='12' cy='12' r='1.5'/></svg><h3>职业可能性地图</h3><p>发现不同职业方向及其能力依据。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 5h16v11H9l-5 4V5z'/><path d='M8 10h8'/></svg><h3>AI动态经历挖掘</h3><p>主动追问此前被忽略的真实经历。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='12' cy='6' rx='7' ry='3'/><path d='M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3'/></svg><h3>可复用职业证据库</h3><p>持续积累、确认与复用个人经历。</p></article>
+      <article><svg class='ic' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M6 3h9l3 3v15H6z'/><path d='M9 11h6M9 15h6'/></svg><h3>JD匹配与简历定制</h3><p>从岗位要求反向寻找真实能力证据。</p></article>
+    </div>
+      </div>
+    </div>
+
+    <h2>真实项目进度</h2>
+    <p class="hint">只记录已完成的事实与明确待办；MVP 验证基于合成简历与 AI 模拟用户（非真实用户），详见 <a href="#ch10" onclick="show('ch10');return false">10 测试与迭代</a>。</p>
+    <div class="stats">
+      <div class="stat"><b>40 份</b><span>探索性问卷 · 需求侧基线</span></div>
+      <div class="stat"><b>11 张</b><span>历史设计板 · 交互演进</span></div>
+      <div class="stat"><b>V5.0</b><span>可点击高保真原型 · 模拟数据</span></div>
+      <div class="stat"><b>15 组</b><span>真实模型匹配 · 4B / 合成数据</span></div>
+    </div>
+    <div class="pg-list" style="margin-top:12px">
+      <div class="pg"><i class="dot"></i><div class="tx"><b>需求研究：真实案例 + 探索性问卷</b><span>ING 财务实习案例重构（真实自述）；40 份问卷仅作方向性参考，不代表大学生总体或产品效果。</span></div><span class="st done">已完成</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>产品方案与 AI 系统设计：设计板 + 方案文档</b><span>11 张设计板、系统架构与技术报告；技术报告称 19 项离线测试通过，本作品集未独立复核。</span></div><span class="st done">已形成</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>V5.0 交互原型：可点击高保真 HTML</b><span>双入口首页、职业探索、AI 访谈与证据确认、职业档案、目标岗位分析、简历要点；演示数据，不连接模型。</span></div><span class="st done">已完成 · 模拟</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>V5.0 Web 前端与真实模型 MVP：首轮开发 + 真实模型验证</b><span>8 个页面路由、本地 29 项测试通过（离线模拟）；本机 Qwen3-4B-Instruct-2507 完成 15 组简历×JD 匹配与 3 位 AI 模拟用户端到端测试，修复 2 项后 15/15 出报告、3 个 JD 首选 3/3 命中。</span></div><span class="st wip">MVP 已验证</span></div>
+      <div class="pg wait"><i class="dot"></i><div class="tx"><b>真实用户测试与默认模型（qwen-plus）</b><span>当前仅验证 1 个本地 4B 模型 + 合成简历与 AI 模拟用户；真实用户测试、百炼 qwen-plus、多页/扫描 PDF 与并发未测；岗位模式追问越权等 5 类问题待下一轮解决。</span></div><span class="st todo">待开展</span></div>
+      <div class="pg wait"><i class="dot"></i><div class="tx"><b>公开上线与真实使用记录</b><span>部署环境、真实用户数据、业务结果；当前没有可公开的真实使用数据，不写入任何推测结果。</span></div><span class="st todo">待补充</span></div>
+    </div>
+
+    <div class="entry"><div><h3>产品体验入口 · V5.0 交互原型</h3><p>独立 HTML 原型，保留原始视觉与交互；仅演示设计流程，使用模拟数据、不连接真实模型或服务端，与真实 AI 产品分开。</p></div><a href="prototype-v5.html" target="_blank" rel="noopener">开始 30 秒体验 →</a></div>
+
+    <h2>产品能力关键词</h2><div class="keys"><span>需求分析</span><span>用户研究</span><span>产品洞察</span><span>竞品分析</span><span>PRD 撰写</span><span>原型设计</span><span>交互设计</span><span>测试与迭代</span><span>数据思维</span></div>
+    <h2>AI 技术关键词</h2><div class="keys"><span>Agent</span><span>Workflow</span><span>Skill</span><span>Context Engineering</span><span>Prompt Engineering</span><span>Data Schema</span><span>Evaluation</span></div>
+
+    <footer>Career Agent｜AI 产品设计与实践</footer>
+
+  </section>
+  <section class="chapter" id="ch01">
+    <div class="eyebrow">01 / NEED INSIGHT</div>
+    <h2>需求洞察</h2>
+    <p class="leadbig">核心洞察：求职者不仅可能缺少表达能力，也可能缺少对自身经历价值的认知。产品机会从“修改简历”延伸到“发现职业证据”。</p><div class="thinking"><div class="q">PRODUCT THINKING</div><h3>用户自己都不知道的信息，AI 如何发现？</h3><p>我自己的求职经历提供了起点：已有简历只是针对过去目标筛选后的材料。ING 财务实习的 JD 让我意识到，费用报销、发票核对等真实工作从未被写进简历——不是没做过，而是没被识别为职业证据。因此产品不能只润色输入，而要先追问、再确认、后引用。</p></div>
+    <h2>ING Finance Intern：真实案例 <span class="status fact">案例重构</span></h2>
+    <div class="tw"><table class="mt"><thead><tr><th>阶段</th><th>内容</th></tr></thead><tbody><tr><td>Before</td><td>学生会部门负责人：活动组织、团队管理、采购及预算控制。</td></tr><tr><td>反向追问（重构）</td><td>是否曾收集发票、核对金额、填写报销单、登记支出、跟进审批？用户确认曾参与。</td></tr><tr><td>After（表达示例）</td><td>参与校园活动费用报销，收集发票、核对金额、填写报销单、登记支出并跟进审批；实际支出 2400 元，较 3000 元预算低 20%。</td></tr><tr><td>边界</td><td>不写成银行财务系统、企业应付账款或月结实操；不暗示获得 offer。</td></tr></tbody></table></div>
+    <p class="quote">该案例根据既有讨论重构，不是逐字聊天或原简历逐字对比；预算为既有事实，非本次新增。</p>
+    
+    <details class="more"><summary>展开：从求职经历到需求假设的形成过程</summary><div class="deep">
+<h4>需求起点：为什么简历改了很多次，仍然觉得不够？</h4>
+<p>这个项目源于我准备实习的真实过程，而不是先决定做一个 Agent，再寻找适用场景。作为金融专业、会计辅修的学生，我尝试申请财务、银行、咨询、运营、人力资源等方向。每次面对新的 JD，都需要重新理解岗位要求、回顾个人经历、选择相关事实并调整表达。最初我将问题理解为简历定制效率不足，希望 AI 能够更快地生成匹配岗位的内容。</p>
+<p>但已有简历本身就是经过筛选的信息：为了过去的目标保留某些经历，同时省略其他细节。如果把它当作完整的个人能力档案，模型即使非常擅长写作，也只能在有限的信息范围内工作。这里存在两个不同的问题：简历表达不足与职业证据缺失。前者可以通过改写解决，后者必须通过补充信息解决。</p>
+<h4>ING 案例：从岗位要求反向发现事实</h4>
+<p>ING 财务实习的职责涉及费用报销、发票管理、日常报告、月结支持及系统异常检查。原有学生会经历主要强调活动组织、团队管理、采购和预算控制。如果只做关键词匹配，预算管理可能被识别为相关经验，但费用流程中的具体工作仍然缺失。</p>
+<p>在此前的求职对话中，AI 根据岗位要求进一步询问我是否实际参与发票收集、金额核对、报销单填写、支出登记和审批跟进。我确认自己确实参与过这些工作。它们不是 AI 创造的新经历，而是过去没有被充分表达的真实事实。原本已知的预算为 3000 元、实际支出 2400 元，低于预算 20%，不能归为这次追问新增的全部成果。</p>
+<p>这个案例还暴露出另一条边界：校园报销与企业财务实操之间存在相关性，却不能等同。不能将发票核对改写为银行财务系统操作，不能将跟进审批改写为拥有审批权，也不能将校园费用登记改写为企业应付账款或月结经验。案例中的 Before、追问和 After 是依据既有讨论重构的示例，不是逐字聊天记录，也不证明获得录用。</p>
+<h4>需求拆解：表达、匹配、认知与探索</h4>
+<p>我与 AI 共同将问题分为四层。表达层回答"怎么写得更好"；匹配层回答"我的经历与岗位要求有什么关系"；认知层回答"我究竟做过什么、具备哪些能力"；探索层回答"这些能力还可以支持哪些职业方向"。四层并非固定的用户成长阶段，也不是经过验证的心理学模型，而是帮助产品设计定位问题的分析框架。</p>
+<p>如果只解决表达层，产品容易退化成普通改写工具；如果只解决探索层，用户可能得到很多方向却不知道如何行动。因此需要让探索和具体求职共享事实基础，并通过追问不断补全它。</p>
+<h4>目标用户与场景分层：探索型与目标型</h4>
+<p>首版面向大学生及早期求职者。探索型状态下，用户不知道专业之外还有什么选择，需要低门槛输入和有依据的方向建议；目标型状态下，用户已经拿到 JD，需要知道哪些要求已有证据、哪些可以补充、哪些是真实缺口。同一人可以在两种状态之间切换，因此不需要建立两套彼此隔离的用户档案。</p>
+<p>产品的核心价值是降低发现真实经历、理解岗位要求和采取下一步行动的成本，而不是替用户作出职业选择。个人案例能够证明这种问题至少在一个真实场景出现过，不能证明它在大学生群体中的普遍程度。</p>
+</div></details>
+    <div class="entry"><div><h3>下一步：把洞察整理为可验证的需求</h3><p>两类目标用户、四层需求与 40 份探索性问卷的结果见下一章。</p></div><a href="#ch02" onclick="show('ch02');return false">查看需求分析 →</a></div>
+
+  </section>
+  <section class="chapter" id="ch02">
+    <div class="eyebrow">02 / NEED ANALYSIS</div>
+    <h2>需求分析</h2>
+    <p class="leadbig">把洞察拆成“谁、在什么场景、哪一层需求”，再用 40 份探索性问卷检验方向与优先级：表达、匹配、认知、探索四层需求，对应不同的产品机会。</p><h2>两类目标用户与四层需求</h2><div class="tabs" id="needTabs"></div><div class="panel" id="needText" aria-live="polite"></div><p class="hint">两种用户状态可由同一人切换；四层是共同讨论形成的分析框架，不是经验证的心理学模型。</p>
+    <h2>探索性问卷结果 <span class="status fact">已收集 · n=40</span></h2>
+    <div class="grid2">
+      <div class="survey">
+        <div class="survey-head"><h3>求职核心痛点</h3><span class="n">n = 40</span></div>
+        <div class="brow"><span class="lb">看不懂 JD 能力要求</span><span class="vl">60%</span><div class="track"><div class="fill" style="width:60%"></div></div></div>
+        <div class="brow"><span class="lb">重复修改简历耗时</span><span class="vl">60%</span><div class="track"><div class="fill" style="width:60%"></div></div></div>
+        <div class="brow"><span class="lb">不清楚适合的岗位</span><span class="vl">47%</span><div class="track"><div class="fill" style="width:47%"></div></div></div>
+        <div class="brow"><span class="lb">不知道经历与岗位的关联</span><span class="vl">47%</span><div class="track"><div class="fill" style="width:47%"></div></div></div>
+      </div>
+      <div class="survey">
+        <div class="survey-head"><h3>核心功能价值认可</h3><span class="n">非常 / 比较有价值</span></div>
+        <div class="brow"><span class="lb">职业探索</span><span class="vl">93%</span><div class="track"><div class="fill" style="width:93%"></div></div></div>
+        <div class="brow"><span class="lb">经历挖掘</span><span class="vl">87%</span><div class="track"><div class="fill" style="width:87%"></div></div></div>
+        <div class="brow"><span class="lb">经历复用</span><span class="vl">87%</span><div class="track"><div class="fill" style="width:87%"></div></div></div>
+        <div class="brow"><span class="lb">岗位定制</span><span class="vl">80%</span><div class="track"><div class="fill" style="width:80%"></div></div></div>
+      </div>
+    </div>
+    <p class="foot">便利抽样的探索性小样本，仅用于方向性参考，不代表大学生总体，也不证明产品效果。</p>
+    <h2>研究结果如何进入产品决策</h2><div class="grid2"><div class="panel"><h3>初步发现支持的设计假设</h3><p>“看不懂 JD / 重复改简历”各 60%，与四层需求中的表达、匹配问题一致；职业探索价值认可 93% 为四项最高，支持把“职业可能性地图”放在 MVP 核心闭环。现有 AI 工具“空泛模板化 73%”也支持动态追问与事实确认的切入点。</p></div><div class="panel"><h3>尚未得到验证</h3><p>本轮只验证需求侧的方向与优先级；用户是否接受多轮追问、AI 能否真正发现隐性经历、推荐是否具备充分证据、简历能否经受面试追问，都需产品可用后再验证，当前不计为成果。</p></div></div>
+    
+    <div class="entry"><div><h3>下一步：看研究设计与证据边界</h3><p>问卷如何设计、做了哪些精简、样本能说明什么与不能说明什么，见下一章。</p></div><a href="#ch03" onclick="show('ch03');return false">查看用户研究 →</a></div>
+
+  </section>
+  <section class="chapter" id="ch03">
+    <div class="eyebrow">03 / USER RESEARCH</div>
+    <h2>用户研究</h2>
+    <p class="leadbig">产品概念形成后，用匿名探索性问卷检验需求假设：先了解求职状态与既有行为，再询问痛点、工具使用与功能价值，尽量降低诱导；同时记录样本口径与证据边界。</p>
+    <div class="grid3">
+      <div class="panel"><h3>研究目标</h3><p>筛查需求假设、确定优先验证方向；不估算市场规模，也不把问卷当作产品效果证明。</p></div>
+      <div class="panel"><h3>方法与样本</h3><p>匿名探索性问卷，便利抽样，回收 40 份；填写时长中位 172 秒、均值 203 秒（约 3 分 23 秒）。</p></div>
+      <div class="panel"><h3>六项假设</h3><p>H1 职业探索需求；H2 简历定制负担；H3 现有 AI 工具不足；H4 隐性证据发现；H5 多轮交互容忍度；H6 功能优先级。</p></div>
+    </div>
+    <h2>研究设计与证据口径 <span class="status fact">n=40 · 探索性</span></h2>
+    <details class="more"><summary>展开：研究假设与问卷设计</summary><div class="deep">
+<p>产品概念形成后，我需要检查个人体验是否可能具有更广泛的需求基础。受时间和访谈条件限制，选择匿名探索性问卷，而不是声称完成了系统用户访谈。研究目标是筛查假设和确定优先验证方向，不是估算市场规模。</p>
+<p>六项假设及对应观察：H1 职业探索需求（Q5、11、14）；H2 简历定制负担（Q3–5）；H3 现有 AI 工具不足（Q6–8）；H4 隐性证据发现（Q9–10）；H5 多轮交互容忍度（Q12–13）；H6 功能优先级（Q11、14–15）。</p>
+<p>问卷先了解求职状态、改简历频率与耗时，再了解痛点和现有工具使用情况，最后询问功能价值、交互成本及优先选择。这样做是为了尽量先观察既有行为，再介绍产品功能，降低直接询问"你是否喜欢我的产品"带来的诱导。功能价值评分与最多选择三项的优先级题分别回答"是否有价值"和"资源有限时先要什么"，不能互相替代。</p>
+</div>
+<p class="deco-note">问卷在产品概念形成后设计，用于验证假设，不是最初的需求来源。</p></details>
+    <details class="more"><summary>展开：题项分布与脱敏原话</summary><div class="deep">
+<p>本次回收 40 份探索性问卷：看不懂 JD 能力要求与重复改简历耗时各 60%，不清楚适合岗位与不清楚经历岗位关联各 47%；现有 AI 输出空泛模板化 73%，不了解真实经历与只润色无新思路各 53%，夸大或编造经历 47%；职业探索价值认可 93%，经历挖掘与复用各 87%，岗位定制 80%；填写中位时间 172 秒。</p>
+<p>这些数字支持进一步研究职业探索、证据挖掘及定制负担，但不能证明用户会实际使用产品，也不能据此判断功能间存在显著差异。职业探索认可较高不意味着必须删除岗位定制：前者帮助发现方向，后者提供具体行动出口。模板化与虚构问题提示我们不仅要关注生成流畅度，还要检查事实来源与表达忠实度。</p>
+</div>
+<div class="tw"><table class="mt"><thead><tr><th>题项</th><th>结果（n=40）</th></tr></thead><tbody><tr><td>Q5 最困扰的问题</td><td>看不懂 JD 60%；重复改简历耗时 60%；不清楚适合岗位 47%；不知经历与岗位关联 47%；不了解专业外选择 40%；缺少可写经历 33%</td></tr><tr><td>Q7 现有 AI 问题</td><td>空泛模板化 73%；不了解真实经历 53%；只润色无新思路 53%；夸大编造 47%；未发现其他岗位关联 40%；很少主动追问 33%</td></tr><tr><td>Q10 功能价值（非常/比较有价值）</td><td>职业探索 93%；经历挖掘 87%；经历复用 87%；岗位定制 80%</td></tr><tr><td>Q11 可接受追问数</td><td>4–6 个 60%；1–3 个 27%；7–10 个 7%；视价值而定 7%</td></tr><tr><td>Q12 可接受额外时间</td><td>5–不足10分钟 40%；取决于效果 33%；3–不足5分钟 7%；10分钟及以上 7%；不足3分钟 7%</td></tr><tr><td>填写时长</td><td>中位 172 秒，均值 203 秒（约 3 分 23 秒）</td></tr></tbody></table></div>
+<p class="quote">开放题脱敏原话："帮我挖掘更多的工作可能性""适合什么岗位，匹配专业的岗位""优化简历 筛选出匹配的岗位"。</p>
+<p class="deco-note">便利抽样的探索性小样本，仅用于方向性参考，不代表大学生总体，也不证明产品效果。多选题以 40 份答卷为分母，占比之和可超过 100%；未出现的选项不代表 0%。其中 1 份答卷存在作答矛盾；Q13 因题面限选 3 项却出现人均 4 项，不作为"100% 首选"展示。</p></details>
+    <details class="more"><summary>展开：问卷精简的个人决策</summary><div class="deep">
+<p>最初两道矩阵题共 22 个评分项。我注意到受访者可能在连续评分中失去耐心，主动提出降低填写负担。痛点题改为最多选 4 项的多选题，功能价值保留 4 个核心评分项，并保留最多选 3 项的功能优先级题。这样减少了 18 个评分项，约 82%，但牺牲了每个痛点的强度评分；新的多选题更适合观察相对突出的问题，而不是测量绝对严重程度。</p>
+<p>这是研究工具本身的产品设计：信息收益必须与交互成本平衡。172 秒是本次问卷的填写中位时间，不能用来证明改版使时间减少 82%，因为没有同条件的前后对照。新旧版本变化题项应分开统计。</p>
+</div></details>
+    <details class="more"><summary>展开：原始研究证据边界</summary><div class="deep">
+<p>个人求职案例属于真实自述；案例表达属于重构；四层需求和双入口属于共同讨论形成的设计；同类产品属于公开描述参考；40 份问卷属于探索性需求证据；产品效果尚未由这些材料证明。公开页面应去除联系方式、完整私人聊天及他人身份信息。完整问卷可作为附件，但原始答卷未经脱敏不公开。</p>
+</div></details>
+    <div class="entry"><div><h3>下一步：同类产品与设计参考</h3><p>把需求放回现有工具环境，看公开资料能带来哪些设计启发。</p></div><a href="#ch04" onclick="show('ch04');return false">查看竞品分析 →</a></div>
+
+  </section>
+  <section class="chapter" id="ch04">
+    <div class="eyebrow">04 / COMPETITIVE ANALYSIS</div>
+    <h2>竞品分析 <span class="status todo">公开资料整理 · 未做实测</span></h2>
+    <p class="leadbig">本章按「竞品定位 → 核心任务拆解 → 能力对比 → 产品机会 → 对自身产品的设计影响」组织。当前只整理公开描述带来的设计启发，尚未进行统一场景实测；具体深度研究后续补充，不编造竞品体验结果。</p>
+    <div class="sim-note"><b>信息口径：</b>以下信息来自相关产品的公开页面与用户分享，仅用于设计参考；未在统一任务下亲测，未重新核实实时功能。因此本章不做能力排名、不打分，也不下“其他产品没有”的结论。</div>
+
+    <h2>1 · 竞品定位</h2>
+    <div class="tw"><table class="mt"><thead><tr><th>参考对象</th><th>公开定位 / 关注点（公开描述）</th><th>对 Career Agent 的参考点</th><th>核实状态</th></tr></thead><tbody>
+      <tr><td>Google Career Dreamer</td><td>从经历探索职业</td><td>低门槛输入、方向地图；不做资格预测</td><td>公开描述 · 未实测</td></tr>
+      <tr><td>Jobscan AI Resume Coach</td><td>AI 询问与内容确认</td><td>动态追问、逐条确认；不把 ATS 分数当真实概率</td><td>公开描述 · 未实测</td></tr>
+      <tr><td>Teal</td><td>经历复用</td><td>共享证据库；复杂求职管理后置</td><td>公开描述 · 未实测</td></tr>
+      <tr><td>WonderCV</td><td>本地简历体验</td><td>中英文与校园经历表达</td><td>公开描述 · 未实测</td></tr>
+      <tr><td>GetOffer Skill</td><td>面试复盘闭环</td><td>P2 反馈闭环，不进 MVP</td><td>公开描述 · 未实测</td></tr>
+    </tbody></table></div>
+    <p class="deco-note">定位概括仅基于既有公开描述，未做统一场景体验；后续深度研究将按统一模板补充产品形态、目标用户、核心流程等可核实事实。</p>
+
+    <h2>2 · 核心任务拆解</h2>
+    <p class="leadbig" style="font-size:14px">不从产品功能清单出发，而是从求职者要完成的任务拆解：发现方向、理解岗位、挖掘经历、确认事实、复用表达与面试复盘。任务来自本项目需求研究；竞品在各任务上的表现留待统一实测补充。</p>
+    <div class="tw"><table class="mt"><thead><tr><th>核心任务</th><th>用户要解决的问题</th><th>Career Agent 对应模块</th><th>竞品在该任务上的表现</th></tr></thead><tbody>
+      <tr><td>发现方向</td><td>不知道自己经历还能对应什么职业</td><td>职业可能性地图 + 探索型入口</td><td>待统一场景实测补充</td></tr>
+      <tr><td>理解岗位</td><td>看不懂 JD 的能力要求（问卷 60%）</td><td>JD 拆解：任务、硬条件与推断分开</td><td>待统一场景实测补充</td></tr>
+      <tr><td>挖掘经历</td><td>说不清自己实际做过什么，个人与团队贡献混淆</td><td>AI 动态追问（ASK / EXTRACT / STOP）</td><td>待统一场景实测补充</td></tr>
+      <tr><td>确认事实</td><td>担心 AI 夸大或编造经历（问卷 47%）</td><td>候选证据逐条确认、来源与版本管理</td><td>待统一场景实测补充</td></tr>
+      <tr><td>复用表达</td><td>每次换岗位都要重复改简历（问卷 60%）</td><td>共享职业证据库 + 按岗位整理简历要点</td><td>待统一场景实测补充</td></tr>
+      <tr><td>面试复盘</td><td>面试结束后缺少可复用的反馈闭环</td><td>P2 规划，不进首轮 MVP</td><td>待统一场景实测补充</td></tr>
+    </tbody></table></div>
+
+    <h2>3 · 能力对比 <span class="status todo">待统一场景实测</span></h2>
+    <p class="leadbig" style="font-size:14px">目前没有同一任务、同一输入下的对照体验，因此不输出评分、星级或胜负结论。下表先固定比较维度与观察口径，避免用官网宣传语代替体验结果。</p>
+    <div class="tw"><table class="mt"><thead><tr><th>对比维度</th><th>为什么重要（需求研究依据）</th><th>统一对比时观察什么</th><th>当前结论</th></tr></thead><tbody>
+      <tr><td>方向探索</td><td>不清楚适合的岗位（47%）；职业探索价值认可 93%</td><td>能否从一段经历给出方向、依据与下一步</td><td>待实测</td></tr>
+      <tr><td>理解 JD</td><td>看不懂 JD 能力要求（60%）</td><td>是否区分明确要求、推断与硬条件</td><td>待实测</td></tr>
+      <tr><td>经历追问</td><td>现有 AI 工具“很少主动追问”（33%）</td><td>是否追问个人行动、是否根据回答改变下一问</td><td>待实测</td></tr>
+      <tr><td>事实确认与来源</td><td>夸大或编造经历（47%）、空泛模板化（73%）</td><td>生成内容能否回到用户确认过的原文</td><td>待实测</td></tr>
+      <tr><td>证据复用</td><td>重复修改简历耗时（60%）</td><td>换岗位时是否复用同一批已确认事实</td><td>待实测</td></tr>
+      <tr><td>简历表达与反馈</td><td>岗位定制价值认可 80%</td><td>输出是否针对岗位、是否可核对、能否导出</td><td>待实测</td></tr>
+    </tbody></table></div>
+    <p class="deco-note">后续深度研究计划：为每个参考对象走完同一条任务（同一段校园经历 + 同一个目标 JD），记录原始输出与人工核对结论，再回来填写本表。</p>
+
+    <h2>4 · 产品机会 <span class="status design">设计假设 · 待验证</span></h2>
+    <div class="grid2">
+      <div class="panel"><h3>机会 1 · 从“改表达”走向“补证据”</h3><p>现有 AI 工具反馈集中在空泛模板化（73%）与只润色无新思路（53%）。如果问题的一半是“没写出来”而不是“写得不好”，产品应先追问补全，再谈表达优化。</p></div>
+      <div class="panel"><h3>机会 2 · 用可确认的事实换取信任</h3><p>47% 的受访者担心夸大或编造经历。把 AI 输出限制为原文候选，由用户逐条确认、保留来源与版本，是把“生成流畅”升级为“事实可信”的切入点。</p></div>
+      <div class="panel"><h3>机会 3 · 探索与求职共享同一证据库</h3><p>60% 的受访者困扰于重复修改简历。探索阶段确认的事实如果能在换岗位时继续复用，用户每多确认一条证据，下一次求职的起点就更高。</p></div>
+      <div class="panel"><h3>机会 4 · 不用虚假精确感换转化</h3><p>不展示无依据的匹配百分比，而是逐项说明“已有什么证据、还缺什么、下一步问什么”，让用户能判断建议是否值得相信。</p></div>
+    </div>
+    <p class="deco-note">以上为基于 40 份探索性问卷（方向性参考）与公开描述形成的产品假设，不代表已验证的市场机会或产品效果。</p>
+
+    <h2>5 · 对自身产品的设计影响</h2>
+    <div class="tw"><table class="mt"><thead><tr><th>参考到的公开机制</th><th>对 Career Agent 的设计影响</th><th>边界：我们选择不做什么</th></tr></thead><tbody>
+      <tr><td>从经历探索职业（Google Career Dreamer 公开描述）</td><td>低门槛经历输入 + 职业方向地图；方向给出原文依据与待核实主题</td><td>不做资格预测、录用承诺或专业认证</td></tr>
+      <tr><td>AI 询问与内容确认（Jobscan AI Resume Coach 公开描述）</td><td>动态追问 + 候选证据逐条确认；一次只突出一个主操作</td><td>不把 ATS 分数或匹配百分比当成真实概率</td></tr>
+      <tr><td>经历复用（Teal 公开描述）</td><td>以共享职业证据库连接探索与岗位匹配，换岗位时重新解释相关性</td><td>复杂求职管理、收藏与多岗位同步后置，不进 MVP</td></tr>
+      <tr><td>本地简历体验（WonderCV 公开描述）</td><td>校园经历表达与中英文简历要点；只引用已确认事实</td><td>不虚构经历，不生成没有来源的句子</td></tr>
+      <tr><td>面试复盘闭环（GetOffer Skill 公开描述）</td><td>作为 P2 反馈闭环的方向，暂不进入首轮范围</td><td>不在没有真实使用数据时宣称闭环效果</td></tr>
+    </tbody></table></div>
+    <details class="more"><summary>展开：差异化假设与证据边界</summary><div class="deep">
+      <p><strong>补充机制 · JD 导向 Prompt：</strong>参考岗位使命、能力要求、直接与可迁移证据、缺口和真实性检查；将原本依赖用户反复输入的过程转化为可持续工作流。</p>
+      <p><strong>差异化假设：</strong>以用户确认的共享职业证据连接职业探索与岗位定制，而不是只提供对话式文本生成。是否真正优于已有工具，仍需要同一任务下的对照体验。</p>
+      <p>竞品信息均来自公开描述与用户分享，未完成统一场景实测，也未重新核验最新功能，因此不做能力排名或“其他产品都没有”的结论。深度研究补充后，将在此更新真实体验记录与结论。</p>
+    </div></details>
+    <div class="entry"><div><h3>下一步：竞品深度研究</h3><p>统一任务、统一输入、记录原始输出与人工核对结论；当前状态为待补充，不预填体验结果。</p></div><a href="#ch10" onclick="show('ch10');return false">查看测试与迭代 →</a></div>
+
+  </section>
+  <section class="chapter" id="ch05">
+        <div class="eyebrow">05 / PRODUCT DEFINITION</div>
+    <h2>产品定义</h2><p class="leadbig">产品定位：面向大学生的 AI 职业探索与求职辅助工具。核心逻辑是从经历出发发现可能性，从岗位出发寻找真实证据，两条路径共享同一个职业证据库。</p>
+    <div class="thinking"><div class="q">PRODUCT THINKING</div><h3>一段经历，为什么只能对应一种职业？</h3><p>以学生会部门负责人为例，费用报销指向财务，人员组织与进度管理指向运营，简历筛选与招聘流程指向 HR，采购比价指向供应链，资源协调指向咨询，信息收集与异常处理指向产品。这些是可迁移能力线索，不是专业资格认证；人数为既有自述，不能直接视为个人独立成果。</p></div>
+    <h2>核心产品逻辑：双入口 + 共享证据库 <span class="status design">设计方案</span></h2>
+    <div class="duo"><div class="lane"><div class="tagline">从经历出发</div><ol><li>输入一句经历或 PDF</li><li>生成职业可能性地图</li><li>选择方向并动态追问</li><li>用户确认后写入证据库</li></ol></div><div class="lane"><div class="tagline">从岗位出发</div><ol><li>粘贴 JD 或上传文本</li><li>拆解要求与硬条件</li><li>检索证据、追问未知</li><li>确认后更新匹配与简历</li></ol></div></div><div class="bank"><strong>Career Evidence Bank</strong><span>持续积累 · 真实确认 · 跨岗位复用</span></div>
+    
+    <h2>MVP 功能范围 <span class="status design">范围规划</span></h2><div class="grid3"><div class="panel"><h3>P0 · 最小闭环</h3><p>自然语言 / PDF 输入、职业地图、动态访谈、证据库、JD 匹配、定制简历与缺口提示。</p></div><div class="panel"><h3>P1 · 成果管理</h3><p>收藏、版本、PDF 导出；保留基础编辑与复制能力，不显示虚假可用状态。</p></div><div class="panel"><h3>P2 · 持续成长</h3><p>模拟面试、复盘与反馈写回、长期规划、自动找岗；不纳入首轮。</p></div></div>
+    
+    
+    <div class="thinking"><div class="q">PRODUCT THINKING</div><h3>功能越多、架构越复杂，产品就越好吗？</h3><p>对这个项目，答案是否定的。我的判断是：先保证“事实可确认、可追溯”的最小闭环，再考虑扩展。因此范围、动作数、Skill 数、评分项和 Token 成本都做了收敛。</p></div>
+    <h2>关键决策清单 <span class="status fact">已发生讨论</span></h2>
+    <details class="more" open><summary>01 · MVP 范围收敛 <span class="status design">我的产品判断</span></summary><div class="decision"><dl><dt>原方案</dt><dd>探索、匹配、简历、面试、长期规划等能力同时铺开</dd><dt>问题</dt><dd>大三项目时间与验证条件有限，无法逐项做实</dd><dt>调整</dt><dd>P0 只保留输入—追问—确认—复用—输出闭环，P1/P2 后置</dd><dt>依据</dt><dd>先证明“隐性证据发现”这一核心假设</dd><dt>预期价值</dt><dd>降低交付复杂度，便于逐项验收；尚未验证</dd></dl></div><div class="deep"><p>早期构想覆盖探索、匹配、简历、面试与长期成长。问题在于这些功能依赖不同验证条件，全面铺开会让核心价值难以判断。首版保留证据发现、确认、复用和岗位输出闭环，将复杂成果管理及面试反馈后置。选择依据是先验证隐性证据发现，而不是追求功能数量。预期降低开发复杂度；尚无实际效率数据。</p></div></details>
+    <details class="more"><summary>02 · Agent 决策动作 9 → 3 <span class="status design">Codex 技术评审</span></summary><div class="decision"><dl><dt>原方案</dt><dd>九动作：RETRIEVE / ANALYZE / ASK / EXTRACT / CONFIRM / SAVE / SWITCH / GENERATE / STOP</dd><dt>问题</dt><dd>状态、写入与权限等确定性工作交给模型会增加不可控性</dd><dt>调整</dt><dd>模型只保留 ASK / EXTRACT / STOP，其余由程序控制</dd><dt>依据</dt><dd>用户确认与程序约束是事实可信的前提</dd><dt>预期价值</dt><dd>降低误写风险与成本；实际效果待真实案例验证</dd></dl></div><div class="deep"><p>初始九动作把业务操作和模型决策放在同一层。Codex 技术评审提出将自主判断集中在访谈，程序负责读取、任务选择和写入，用户负责确认。我认可这一收敛方向，因为保存事实不应由模型自由决定。保留 ASK、EXTRACT、STOP 并不意味着取消其他业务功能，而是改变责任归属。预期降低非法动作与状态复杂度，效果待真实模型验证。</p></div></details>
+    <details class="more"><summary>03 · 六项 Skill → 四项模型任务 <span class="status design">技术评审演进</span></summary><div class="decision"><dl><dt>原方案</dt><dd>职业探索、JD 分析、动态访谈、证据映射、简历定制、事实校验六项业务 Skill</dd><dt>问题</dt><dd>任务边界重叠，事实校验本质由程序与用户完成</dd><dt>调整</dt><dd>报告收敛为 explore / analyze / match / decide 四项模型任务</dd><dt>依据</dt><dd>按模型实际承担的语言任务划分，不按功能名划分</dd><dt>预期价值</dt><dd>职责更清晰；是否提升质量尚无真实评测</dd></dl></div><div class="deep"><p>早期按业务能力拆分六项 Skill，便于理解职责，但并非每项都需要独立模型调用。技术方案将实际调用集中为 explore、analyze、match、decide，并统一任务指令与契约。事实检查和当前简历选取由程序与用户完成。这样可以避免多份提示词产生版本漂移；同时不能为了维持四项任务而牺牲简历表达价值，受证据约束的改写仍是后续候选能力。</p></div></details>
+    <details class="more"><summary>04 · 单模型策略与复杂度控制 <span class="status design">已认可技术方向</span></summary><div class="decision"><dl><dt>原方案</dt><dd>考虑多 Agent、向量检索等更复杂方案</dd><dt>问题</dt><dd>小档案阶段真实召回失败证据不足，同步成本会冲击证据可溯源性</dd><dt>调整</dt><dd>采用 Qwen 单模型、SQLite 优先；只在真实失败后升级</dd><dt>依据</dt><dd>控制 Token 与不必要测试，是我明确提出的协作原则</dd><dt>预期价值</dt><dd>降低复杂度与成本；性能对比未做</dd></dl></div><div class="deep"><p>不同任务理论上可以选择不同模型，但首版没有真实质量与成本基线，提前组合模型会增加变量。认可单模型策略，先检查追问是否有效、证据是否忠实、检索是否漏召回，再根据瓶颈决定升级。该决策不是模型性能排名，也没有已测成本节省比例。</p></div></details>
+    <details class="more"><summary>05 · 问卷评分项 22 → 4 <span class="status fact">我主动提出</span></summary><div class="decision"><dl><dt>原方案</dt><dd>两道矩阵题共 22 个评分项</dd><dt>问题</dt><dd>矩阵量表过多可能降低受访者耐心</dd><dt>调整</dt><dd>痛点改为最多选 4 项，功能价值仅保留 4 项评分</dd><dt>依据</dt><dd>降低填写负担，保留强制取舍题</dd><dt>预期价值</dt><dd>减轻填答负担；本次问卷中位用时 172 秒仅说明当前版本可完成，无旧版同条件对比，不宣称耗时下降 82%</dd></dl></div><div class="deep"><p>我主动指出连续矩阵评分可能造成填写负担。将痛点改为最多选 4 项，功能价值只保留 4 项评分，并保留功能优先级题。减少 18 个评分项的同时失去部分强度信息，这是有意识的研究取舍。详细研究口径见 03 用户研究；不能把题项减少比例当作填写时间改善。</p></div></details>
+    <details class="more"><summary>06 · 用户交互成本与 Token 成本控制 <span class="status design">协作原则</span></summary><div class="decision"><dl><dt>原方案</dt><dd>上下文尽可能完整传入，减少漏召回</dd><dt>问题</dt><dd>成本上升，且无关证据可能干扰判断</dd><dt>调整</dt><dd>按任务最小上下文，限制每项证据条数，保留上一问原文</dd><dt>依据</dt><dd>上下文相关性与成本需平衡；跨措辞召回仍待验证</dd><dt>预期价值</dt><dd>控制成本与干扰；召回效果未验证</dd></dl></div><div class="deep"><p>用户成本与模型成本不完全相同。多问一轮可能发现有价值的证据，也可能让用户疲惫；减少上下文可能降低 Token，也可能漏掉关键事实。因此不能只追求最少轮数或最少 Token，而要关注每次交互产生的有效信息。产品侧允许跳过与停止，技术侧按任务筛选上下文。研发侧我明确希望避免反复生成冗长报告和企业级过度评审，优先复用现有实现并做必要验证。真实成本尚未测量。</p></div></details>
+    <details class="more"><summary>07 · AI 辅助研发中的设计还原问题 <span class="status design">已确认方向</span></summary><div class="decision"><dl><dt>原方案</dt><dd>以描述性需求直接交给开发工具实现</dd><dt>问题</dt><dd>历史实现偏离已认可的原型与互动</dd><dt>调整</dt><dd>保留原始截图、11 张设计板、交互状态与页面级验收规则</dd><dt>依据</dt><dd>视觉锁定、技术可优化，体验不能随意改变</dd><dt>预期价值</dt><dd>减少返工与偏差；实际还原仍待验收</dd></dl></div><div class="deep"><p>此前认可的职业地图交互与实际呈现出现偏差。我提出以已确认的交互方案为交付基准，视觉体验遵循设计，技术实现允许自主优化。随后形成原始截图、11 张设计板、交互规范与页面验收参考，并明确视觉体验应遵循确认方案、技术架构允许独立优化。这使产品需求与工程实现的边界更清晰，但不能保证最终还原已完成。后续应以实际截图或短录屏核对关键路径，而不是仅以文档数量作为交付质量。</p></div></details>
+    <p class="hint">归因说明：以上分别来自我主动提出的产品判断、ChatGPT 辅助形成的方案，以及 Codex 参与的技术评审与实现优化；不将助手建议归为我的独立发明。</p>
+  
+    <p class="hint">功能级设计（职业可能性地图、动态追问、JD 匹配闭环、PDF 导入）见 <a href="#ch06" onclick="show('ch06');return false">06 PRD</a>；界面与可点击原型见 <a href="#ch07" onclick="show('ch07');return false">07 原型设计</a>。</p>
+
+  </section>
+  <section class="chapter" id="ch06">
+    <div class="eyebrow">06 / PRD</div>
+    <h2>PRD · 核心功能设计</h2>
+    <p class="leadbig">四个核心功能围绕同一闭环：先发现方向或明确目标，再围绕未知追问，经用户确认后写入证据库，最后被岗位匹配与简历复用。</p>
+    <div class="thinking"><div class="q">PRODUCT THINKING</div><h3>追问之后，产物凭什么进入简历？</h3><p>如果 AI 追问得到的只是聊天气泡，下一次换岗位仍要从头开始；如果直接存成简历句子，又可能把某次修饰当成原始事实。所以每个功能的出口都指向同一套“经用户确认的证据”。</p></div>
+    <h2>职业可能性地图 <span class="status design">设计板</span></h2><div class="tabs" id="dirTabs"></div><div class="panel" id="dirText" aria-live="polite"></div><p class="hint">方向数量动态，不硬编码六个方向；方向是探索建议，不是录用预测。</p>
+    
+    <details class="more"><summary>展开：职业可能性地图的设计依据</summary><div class="deep">
+<h4>职业可能性地图：基于证据的可解释推荐</h4>
+<p>学生会部门负责人经历包含报销、预算、组织协调、招聘和采购等不同活动。财务方向关注费用流程，运营关注进度和人员协调，HR 关注招聘，供应链关注采购，咨询关注问题处理，产品关注流程与信息收集。这些是不同岗位对同一事实的解释，不是六段不同的经历，更不意味着用户已经具备六种职业的专业资质。</p>
+<p>因此每个方向应展示依据、可迁移能力及未知项，而不是没有校准依据的百分比。方向数量应随证据变化，不硬编码六个方向。选择财务后，可以追问发票核对；选择运营后，可以追问活动进度和异常处理。用户选择的方向决定追问重点，而不是要求用户一次回答所有可能的问题。</p>
+</div></details>
+    <h2>AI 动态追问与证据确认流程 <span class="status design">设计方案</span></h2>
+    <div class="flow"><div class="node"><b>STEP 1</b><strong>ASK</strong><span>围绕一个主题提出问题</span></div><div class="arw">→</div><div class="node"><b>STEP 2</b><strong>用户回答</strong><span>自由回答 / 否认 / 跳过 / 停止</span></div><div class="arw">→</div><div class="node"><b>STEP 3</b><strong>EXTRACT</strong><span>提取原文候选，不自动写入</span></div><div class="arw">→</div><div class="node"><b>STEP 4</b><strong>用户确认</strong><span>逐条确认 / 修改 / 拒绝</span></div></div>
+    
+    <details class="more"><summary>展开：动态追问如何创造价值</summary><div class="deep">
+<h4>动态追问如何创造价值？</h4>
+<p>固定问卷容易重复询问已知事实，也无法根据"我做的"和"团队做的"改变下一步。动态追问应围绕当前目标，每轮优先解决一个有价值的未知项。例如，用户回答"我们负责采购"，下一问应澄清个人职责，而不是直接生成"主导采购"。若用户明确没有相关经验，应记录否认并转向其他有依据的主题，而不是持续诱导。</p>
+<p>追问也有成本。产品允许跳过、停止和拒绝确认，首版采用有限问题预算而非无限访谈。预算是上限，不是必须问满的目标；是否需要继续取决于新增信息价值、用户意愿与当前任务。</p>
+</div></details>
+    <h2>JD 匹配与简历定制闭环</h2><p class="leadbig" style="font-size:14px">JD 拆解 → 区分明确要求与推断 → 检索已确认证据 → 标出未知与缺口 → 追问后更新匹配 → 基于确认事实形成简历表达。简历是职业证据的一种输出，而不是产品全部。</p>
+    
+    <h2>PDF 导入与核对</h2>
+    <div class="grid3">
+      <div class="panel"><h3>为什么纳入 P0</h3><p>已有简历的求职者不应该被要求重新录入全部信息。PDF 上传与解析用于降低首次录入经历的成本，是探索与档案的辅助入口，而不是必须走的主线。</p></div>
+      <div class="panel"><h3>逐条呈现与确认</h3><p>解析后按经历分条呈现，允许用户选择、修改、删除与确认；解析内容只是候选输入，不自动成为已确认事实，尤其防止日期、项目归属和多栏排版错位。</p></div>
+      <div class="panel"><h3>技术边界</h3><p>首版优先处理可提取文本的 PDF（≤10MB、≤30 页，以技术说明为准）；扫描件 OCR 和更多格式后置；无法解析时保留粘贴文本的替代路径，实际解析质量尚待验证。</p></div>
+    </div>
+    <p class="hint">历史 11 张设计板与 V5.0 高保真原型见 <a href="#ch07" onclick="show('ch07');return false">07 原型设计</a>。</p>
+
+  </section>
+  <section class="chapter" id="ch07">
+    <div class="eyebrow">07 / PROTOTYPE DESIGN</div>
+    <h2>原型设计 <span class="status design">V5.0 · 可点击高保真原型</span></h2>
+    <p class="leadbig">V5.0 原型不是把早期 11 页重新画一遍，而是重新对齐用户任务、当前技术边界与可用原型：用双入口取代固定长链路，用共享证据库串起探索与岗位两条路径。</p>
+    <div class="sim-note"><b>先区分两件事：</b>本页展示并链接的 V5.0 交互原型是<b>模拟原型</b>——使用演示数据、前端演示交互，不连接真实模型或服务端；<b>真实 AI 产品</b>是独立开发的 Career Agent Web 工程，当前已在离线模拟模式下完成首轮 V5.0 前端落地，真实模型调用与效果仍待验证。原型用于设计验证与沟通，不等同于真实产品能力。</div>
+
+    <div class="thinking"><div class="q">PROTOTYPE THINKING</div><h3>已经有 11 张设计板，为什么还要重做一套原型？</h3><p>早期 11 页围绕当时的功能设计；随着技术迭代，部分页面功能被删除、合并或转为后台能力，旧页面结构与实际功能不再一致。继续美化旧页面，只会让用户走一条又长又对不上能力的链路。所以本轮先定任务与路径，再做可点击原型。</p></div>
+
+    <h2>原型设计背景与迭代目标</h2>
+    <div class="grid2">
+      <div class="panel"><h3>背景：旧版为什么不再适用</h3><p>项目原本存在约 11 页的页面与交互设计。随着技术迭代，部分页面功能被删除、合并或转为后台能力，旧页面结构与实际功能不再一致；若沿用“所有用户必须顺序完成 11 页”的长链路，新用户既难以判断下一步，也会被已不存在的功能误导。</p><p style="margin-top:8px">因此本轮的目标不是简单美化原版 11 页，而是重新对齐用户任务、当前技术边界与可用原型。</p></div>
+      <div class="panel"><h3>迭代目标</h3><ol style="margin:6px 0 0;padding-left:18px;font-size:13px;color:#415a4e;line-height:1.75">
+        <li>新用户无需产品讲解即可选择要完成的任务，并理解“下一步做什么”。</li>
+        <li>避免“所有用户必须顺序完成 11 页”的长链路，不同需求对应不同路径。</li>
+        <li>突出真实经历与可确认事实，不虚构能力评分、成果或 AI 已完成的功能。</li>
+        <li>保持清晰、简洁、柔和的深绿 / 米白视觉语言。</li>
+        <li>最终沉淀可点击的高保真 HTML 原型，以及能讲清设计理由的原型设计记录。</li>
+      </ol></div>
+    </div>
+
+    <h2>早期版本与 V5.0 的设计变化</h2>
+    <div class="tw"><table class="mt"><thead><tr><th>设计维度</th><th>早期版本（约 11 页设计板）</th><th>V5.0 的设计变化</th></tr></thead><tbody>
+      <tr><td>整体链路</td><td>顺序完成约 11 个页面</td><td>双入口任务选择；两条主线 + 共享模块 + 辅助 PDF 路径</td></tr>
+      <tr><td>首页</td><td>直接进入经历输入 / 固定流程入口</td><td>两张等权模式卡片（探索方向 / 分析目标岗位）+ 职业档案入口</td></tr>
+      <tr><td>职业档案</td><td>单纯的证据库，或完整的成长工作台</td><td>A + B：真实证据库打底，叠加个人职业成长工作台的定位与视觉结构</td></tr>
+      <tr><td>AI 访谈</td><td>纯聊天、表单式或聊天 + 侧栏并存</td><td>左侧约 70% 对话 + 右侧约 30% 本轮证据；一次一个主要操作</td></tr>
+      <tr><td>职业地图</td><td>复杂节点关系图</td><td>方向卡片 + 同页展开唯一详情 + 原文依据与待核实主题</td></tr>
+      <tr><td>证据确认</td><td>独立确认页</td><td>作为 AI 访谈内的明确状态，不拆成独立路由</td></tr>
+      <tr><td>JD 匹配</td><td>展示总分百分比</td><td>要求 × 证据状态卡片（拟议，待技术确认）；不展示无依据的百分比</td></tr>
+      <tr><td>PDF 导入</td><td>缺失或作为主流程一环</td><td>辅助路径：从经历输入或档案进入，逐页核对后确认加入证据</td></tr>
+    </tbody></table></div>
+    <p class="deco-note">“早期版本”指此前约 11 页的页面与交互设计；“V5.0 变化”依据 V5.0 原型设计记录整理，其中 JD 目标模式的恢复范围仍待技术确认。</p>
+    <details class="more"><summary>展开：设计推进的七个阶段</summary><div class="deep">
+      <p><strong>阶段一 · 旧版对齐：</strong>原版约 11 页交互设计，后来技术功能收缩，出现页面与代码不匹配；初步提出以当前真实功能重构，而非逐页修补。</p>
+      <p><strong>阶段二 · 技术说明梳理：</strong>主线集中在经历输入、可能性方向、简短 AI 访谈、逐字证据确认、PDF 核对与档案；当时 JD 页面不在公开前端流程，随后开始恢复 JD 目标模式。</p>
+      <p><strong>阶段三 · 产品架构定型：</strong>选择“双入口首页”，分为职业探索与 JD 目标模式，两条路径共享访谈与证据库。</p>
+      <p><strong>阶段四 · 职业档案定型：</strong>选择“A+B”：真实证据库 + 个人职业成长工作台结合。</p>
+      <p><strong>阶段五 · AI 访谈定型：</strong>认可“左侧动态聊天、右侧实时证据面板、一次一个主要动作”。</p>
+      <p><strong>阶段六 · 职业地图讨论：</strong>采用方向卡片 + 同页详情 + 原文依据，不采用复杂关系网。</p>
+      <p><strong>阶段七 · 设计文档要求：</strong>建立持续更新的原型设计记录，用于讲清设计理由并沉淀为原型设计报告。</p>
+    </div></details>
+    <details class="more"><summary>展开：查看早期 11 张设计板（历史设计，非 V5.0 原型截图）</summary><div class="deep"><p>沿用现有设计板：主页、PDF 解析确认、职业地图、方向详情、动态访谈、证据确认、个人档案、JD 输入、匹配报告、简历工作室、缺口提示。每张对应一个设计目标；历史设计板与实际运行截图分开标注。</p></div>
+    <div class="shots"><figure><img src="design/boards/01_home.png" alt="首页设计板" loading="lazy"><figcaption>首页 · 设计板，非上线截图</figcaption></figure><figure><img src="design/boards/03_career_map.png" alt="职业地图设计板" loading="lazy"><figcaption>职业地图 · 动态方向与未知项</figcaption></figure><figure><img src="design/boards/05_dynamic_interview.png" alt="动态访谈设计板" loading="lazy"><figcaption>动态访谈 · 一轮一主题</figcaption></figure></div>
+    <div class="shots" id="allBoards" style="margin-top:12px"></div>
+    <p class="deco-note">均为早期历史设计板，用于表达当时的目标体验，不代表 V5.0 原型或实际运行效果。</p></details>
+
+    <h2>信息架构与双入口用户流程</h2>
+    <p class="leadbig" style="font-size:14px">全局顶部导航收敛为四项：首页、职业探索、目标岗位（当前待技术确认）、我的职业档案。PDF 导入、候选确认、AI 访谈、引用草稿等作为任务内步骤，不塞进一级导航；具体任务页只增加局部任务进度。</p>
+    <div class="pathway">
+      <div class="pt">路径 A · 职业探索 <span class="status fact">已确认方向</span></div>
+      <div class="flow">
+        <div class="node"><b>01</b><strong>双入口首页</strong><span>选择“探索职业方向”</span></div><div class="arw">→</div>
+        <div class="node"><b>02</b><strong>经历输入</strong><span>自然语言 / 从档案补充</span></div><div class="arw">→</div>
+        <div class="node"><b>03</b><strong>职业可能性地图</strong><span>方向卡片 + 原文依据</span></div><div class="arw">→</div>
+        <div class="node"><b>04</b><strong>选择方向</strong><span>查看依据与待核实主题</span></div><div class="arw">→</div>
+        <div class="node"><b>05</b><strong>AI 动态访谈</strong><span>围绕一个主题追问</span></div><div class="arw">→</div>
+        <div class="node"><b>06</b><strong>候选证据确认</strong><span>逐条确认 / 拒绝</span></div><div class="arw">→</div>
+        <div class="node"><b>07</b><strong>我的职业档案</strong><span>可返回地图探索其他方向</span></div>
+      </div>
+    </div>
+    <div class="pathway">
+      <div class="pt">路径 B · JD 目标模式 <span class="status todo">待技术确认</span></div>
+      <div class="flow">
+        <div class="node"><b>01</b><strong>双入口首页</strong><span>选择“分析目标岗位”</span></div><div class="arw">→</div>
+        <div class="node"><b>02</b><strong>输入目标 JD</strong><span>粘贴岗位描述</span></div><div class="arw">→</div>
+        <div class="node"><b>03</b><strong>查看岗位要求</strong><span>要求与相关证据状态</span></div><div class="arw">→</div>
+        <div class="node"><b>04</b><strong>针对待核实要求访谈</strong><span>深入挖掘未知事实</span></div><div class="arw">→</div>
+        <div class="node"><b>05</b><strong>证据确认</strong><span>写入前必须由用户确认</span></div><div class="arw">→</div>
+        <div class="node"><b>06</b><strong>更新档案 / 返回分析</strong><span>继续岗位核对</span></div>
+      </div>
+    </div>
+    <div class="pathway">
+      <div class="pt">辅助路径 · PDF 导入 <span class="status">辅助功能</span></div>
+      <div class="flow">
+        <div class="node"><b>01</b><strong>经历输入 / 档案入口</strong><span>已有简历不必重新录入</span></div><div class="arw">→</div>
+        <div class="node"><b>02</b><strong>选择并核对页面</strong><span>勾选页面、查看 / 编辑提取文本</span></div><div class="arw">→</div>
+        <div class="node"><b>03</b><strong>确认加入证据</strong><span>不自动成为已确认事实</span></div><div class="arw">→</div>
+        <div class="node"><b>04</b><strong>返回职业档案</strong><span>不是必须经历的主线路</span></div>
+      </div>
+    </div>
+    <p class="hint">核心原则：这是可反复使用的闭环，而不是一次走完就结束的职业测评流程。截至 V5.0 设计记录，路径 B（JD 目标模式）仍待技术确认，原型中相关页面仅作方案演示。</p>
+
+    <h2>核心设计决策、备选方案与选择理由</h2>
+    <div class="tw"><table class="mt"><thead><tr><th>决策点</th><th>曾考虑的替代方案</th><th>当前选择</th><th>核心理由</th></tr></thead><tbody>
+      <tr><td>首页</td><td>经历输入直接作为首页；个人仪表盘首页</td><td>双入口任务选择</td><td>用户目标不同，避免首屏强制探索</td></tr>
+      <tr><td>产品路径</td><td>11 页连续流程</td><td>双主线 + 共享模块 + 辅助 PDF</td><td>更接近真实使用场景和技术边界</td></tr>
+      <tr><td>职业档案</td><td>单纯证据库；完整成长工作台</td><td>证据库打底、成长工作台定位</td><td>既可落地，又有未来扩展性</td></tr>
+      <tr><td>AI 访谈</td><td>纯聊天；表单式；聊天 + 侧栏</td><td>聊天 + 右侧证据栏，单主操作</td><td>自然交互与可见成果兼顾</td></tr>
+      <tr><td>职业地图</td><td>复杂节点关系图</td><td>方向卡片 + 同页详情</td><td>输入数据不支持完整图网络，卡片更清楚</td></tr>
+      <tr><td>证据确认</td><td>独立确认页</td><td>原访谈中的明确确认状态</td><td>降低路由复杂度并保持上下文</td></tr>
+      <tr><td>JD 匹配可视化</td><td>总分百分比</td><td>要求与证据状态卡片（拟议）</td><td>避免用没有依据的数字制造精确感</td></tr>
+    </tbody></table></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="panel"><h3>视觉规范草案</h3><p>克制、可信、留白清楚、卡片圆角一致；避免大量彩色状态徽章与夸张可视化。统一主按钮、明确返回去向、任务状态可理解，出错时尽量保存输入。</p><div class="swatches"><span><i style="background:#153f35"></i>主色 #153F35</span><span><i style="background:#faf9f5"></i>底色 #FAF9F5</span><span><i style="background:#e8eee7"></i>浅绿 #E8EEE7</span><span><i style="background:#dde8de"></i>浅绿 #DDE8DE</span><span><i style="background:#657d70"></i>辅助 #657D70</span><span><i style="background:#527060"></i>辅助 #527060</span></div></div>
+      <div class="panel"><h3>尚未纳入本期的功能</h3><p>能力画像、雷达图、成长评分；自动生成职业行动计划或课程推荐；多岗位收藏与招聘网站同步；完整简历编辑工作台与导出；强制技能差距独立页；无限轮追问、流式聊天、账号与跨设备同步。</p><p style="margin-top:8px">以上只作为产品拓展方向，不在原型中当作已实现能力。</p></div>
+    </div>
+    <details class="more"><summary>展开：待技术确认 / 风险清单（V5.0 设计记录）</summary><div class="deep">
+      <h4>与 JD 目标模式恢复有关</h4>
+      <ul>
+        <li>是否恢复 /jd 或等价前端路由？输入形式与字段约束是什么？</li>
+        <li>是否会公开岗位要求拆分、证据映射和差距状态？有哪些可稳定读取的字段？</li>
+        <li>能否在 JD 模式中根据特定要求启动访谈？结果能否回填并刷新匹配？</li>
+        <li>是否支持同时保存多个 JD、重看历史分析？若没有，原型不得设计为已实现。</li>
+        <li>JD 模式最终输出是证据引用、匹配摘要还是简历草稿？有无编辑、复制、导出？</li>
+      </ul>
+      <h4>与现有功能有关</h4>
+      <ul>
+        <li>切换职业方向时旧访谈何时被清除，能否阻止或提醒？</li>
+        <li>证据面板在不同访谈状态下能否获取实时候选 / 已确认数据？</li>
+        <li>证据确认失败或匹配刷新失败应如何展示？是否补足 AI 调用的加载与错误提示？</li>
+        <li>访谈与首页是否都需要同意将信息发送给外部模型？</li>
+        <li>用户数据是本地会话还是持久化？不应假定登录、跨设备同步或云历史。</li>
+        <li>PDF 错误是否会清空页面编辑，应怎样保留内容？是否允许 Web 端撤回 / 删除证据？</li>
+      </ul>
+    </div></details>
+
+    <h2>高保真原型页面展示 <span class="status fact">V5.0 原型截图</span></h2>
+    <p class="hint">以下截图由提供的 V5.0 独立交互原型实际渲染（1280 宽视口，演示数据），仅代表模拟原型的界面与状态，不代表真实模型输出。</p>
+    <div class="shots">
+      <figure><img src="design/v5/p01_home.png" alt="双入口首页" loading="lazy"><figcaption>P01 双入口首页 · 探索方向 / 分析目标岗位</figcaption></figure>
+      <figure><img src="design/v5/p02_experience.png" alt="经历输入" loading="lazy"><figcaption>P02 经历输入 · 自然语言 + 灵感标签 + PDF 入口</figcaption></figure>
+      <figure><img src="design/v5/p03_map.png" alt="职业可能性地图" loading="lazy"><figcaption>P03 职业可能性地图 · 方向卡片 + 原文依据</figcaption></figure>
+      <figure><img src="design/v5/p04_interview.png" alt="AI 动态访谈提问态" loading="lazy"><figcaption>P06 AI 动态访谈 · 提问态（左对话 + 右证据）</figcaption></figure>
+      <figure><img src="design/v5/p05_confirm.png" alt="候选证据待确认" loading="lazy"><figcaption>P07 证据确认 · 访谈内候选“待确认”状态</figcaption></figure>
+      <figure><img src="design/v5/p06_profile.png" alt="我的职业档案" loading="lazy"><figcaption>P08 我的职业档案 · 已确认证据与版本</figcaption></figure>
+      <figure><img src="design/v5/p07_job_input.png" alt="目标岗位输入" loading="lazy"><figcaption>P04 JD 输入 · 拟议方案，待技术确认</figcaption></figure>
+      <figure><img src="design/v5/p08_job_report.png" alt="岗位分析与证据状态" loading="lazy"><figcaption>P05 岗位分析 · 要求 × 证据状态（演示）</figcaption></figure>
+      <figure><img src="design/v5/p09_resume.png" alt="简历要点" loading="lazy"><figcaption>简历要点 · 只引用已确认证据，核对后复制</figcaption></figure>
+    </div>
+    <details class="more"><summary>展开：P01–P09 页面清单与设计要点</summary><div class="deep">
+      <p>页面数量按设计对象估算；“证据确认”主要作为 AI 访谈内的状态。正式路由与前后端状态需以技术确认结果为准。</p>
+    </div>
+    <div class="tw"><table class="mt"><thead><tr><th>页面</th><th>目标</th><th>设计要点 / 状态</th></tr></thead><tbody>
+      <tr><td>P01 双入口首页</td><td>帮助用户快速选择任务</td><td>品牌与价值主张 → 两张等权模式卡片 → 档案入口；不强迫先写经历，避免很长四阶段说明图【已确认方向】</td></tr>
+      <tr><td>P02 经历输入</td><td>低门槛收集真实经历</td><td>约 1800 字上限、轻量提示标签、主提交按钮、PDF 辅助入口；在线调用需知情授权，出错保留输入【基础功能】</td></tr>
+      <tr><td>P03 职业可能性地图</td><td>回答“为什么我的经历值得探索这些方向”</td><td>原始经历 → 方向卡片 → 选中方向原文依据 / 待确认主题 / 访谈入口；不画复杂节点连线图；切方向可能重置旧对话需提示【推荐卡片式】</td></tr>
+      <tr><td>P04 JD 输入</td><td>让用户提交具体目标岗位</td><td>JD 大文本框 → 数据使用说明 → 分析主按钮；不可默认实现网页抓岗、多岗位管理、招聘账号同步、真实匹配百分比【拟议，待技术确认】</td></tr>
+      <tr><td>P05 JD 岗位分析</td><td>回答“我有什么事实支持要求、哪些还需要核实”</td><td>岗位摘要 → 要求卡片 + 证据状态 + 原文出处 → 对待核实项进入访谈；不展示 87% 等总分【拟议，待技术确认】</td></tr>
+      <tr><td>P06 AI 动态访谈</td><td>通过低负担对话挖掘真实行为</td><td>左聊天 / 右证据；AI 浅绿、用户深绿；自由回答 + 可选提示；输入回答为主操作，跳过 / 没做过 / 结束为次操作【已确认方向】</td></tr>
+      <tr><td>P07 证据确认</td><td>避免未经确认就写入经历</td><td>原文摘录、出处、候选状态、确认 / 拒绝；逐条确认，不把 AI 概括当用户原话；确认前不支持编辑（先与开发确认）【访谈内状态，非独立路由】</td></tr>
+      <tr><td>P08 我的职业档案</td><td>汇聚和复用已经核实的职业证据</td><td>经历数与证据数 → 按经历分组的证据列表 → 补录 / PDF 导入 → 引用草稿次级入口；不假装已有能力画像、成长分数【A+B，已确认】</td></tr>
+      <tr><td>P09 PDF 内容核对</td><td>核对解析文本并转为真实证据</td><td>文件名与状态 → 页面卡片 → 原文可展开 → 页面勾选 / 文本编辑 → 确认导入 → 档案（≤10MB、≤30 页）【辅助页】</td></tr>
+    </tbody></table></div></details>
+
+    <h2>独立的交互原型体验入口</h2>
+    <div class="entry"><div><h3>打开 V5.0 交互原型（独立 HTML）</h3><p>新窗口先进入模拟访谈，点击底部「自由探索完整原型」可体验双入口、职业探索、AI 访谈与证据确认、职业档案及岗位分析演示。</p></div><a href="prototype-v5.html" target="_blank" rel="noopener">进入原型 →</a></div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="panel"><h3>原型里可以体验</h3><p>双入口首页 → 经历输入 → 职业可能性地图 → AI 动态访谈 → 候选证据确认 → 职业档案；以及目标岗位输入 → 岗位分析 → 简历要点（均为演示数据）。</p></div>
+      <div class="panel"><h3>原型不包含</h3><p>真实模型调用、真实 PDF 解析、账号登录与云端存储、真实岗位抓取、匹配百分比或任何真实用户数据；页面内已标注“模拟交互”。</p></div>
+      <div class="panel"><h3>与真实产品的关系</h3><p>原型是设计验证与沟通工具；真实产品是独立开发的 Career Agent Web 工程，当前已完成首轮 V5.0 前端页面（离线模拟模式），真实模型效果仍待验证，详见 <a href="#ch09" onclick="show('ch09');return false">09 产品落地</a>。</p></div>
+    </div>
+    <div class="sim-note"><b>体验边界：</b>原型中的“AI 回复、方向、候选证据、简历要点”均为示例数据，仅用于演示流程；请不要把原型输出当作真实模型能力或真实产品效果。原型与真实产品的差异记录见 09 / 10 章。</div>
+    <details class="more"><summary>展开：原型制作与评审建议（尚未执行）</summary><div class="deep">
+      <ol>
+        <li>先画全局站点地图和两条用户旅程，检查每个页面的入口 / 出口。</li>
+        <li>先完成 5 个高优先级画面：双入口首页、职业地图、JD 结果（待确认）、AI 访谈、职业档案。</li>
+        <li>补充输入、PDF 核对及证据确认状态。</li>
+        <li>原型优先覆盖完整操作路径和异常反馈，再精修动效。</li>
+        <li>用两个演示场景验收：校园活动经费管理 → 财务运营方向 → 1–2 问 → 确认证据 → 档案；有目标 JD → 查看要求 → 对未证实要求追问 → 核实事实 → 返回结果（仅在技术支持后）。</li>
+        <li>每次迭代记录“用户问题 → 设计选择 → 技术依据 → 已验证 / 待验证”。</li>
+      </ol>
+      <p>以上来自 V5.0 设计记录的后续计划，当前状态为尚未执行；真实评审与测试结果将在 <a href="#ch10" onclick="show('ch10');return false">10 测试与迭代</a> 中补充。</p>
+    </div></details>
+
+  </section>
+  <section class="chapter" id="ch08">
+        <div class="eyebrow">08 / AI SYSTEM DESIGN</div><h2>AI 系统设计</h2>
+    <p class="leadbig">从一段经历或一个岗位出发，系统如何在不编造事实的前提下持续追问、确认并复用证据？先看清整体架构，再逐项看关键设计。</p>
+
+    <h2>整体系统架构 <span class="status design">设计架构</span></h2>
+    <div class="arch">
+      <div class="arch-lb">CAREER AGENT · SYSTEM ARCHITECTURE</div>
+      <div class="arch-flow">
+        <div class="arch-stage">
+          <div class="st-t">输入</div>
+          <div class="st-sub">个人经历 / PDF</div>
+          <div class="st-sub">目标岗位 JD</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-stage dark">
+          <div class="st-t">业务 Workflow</div>
+          <div class="st-sub">职业探索</div>
+          <div class="st-sub">JD 分析</div>
+          <div class="st-sub">证据匹配</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-stage">
+          <div class="st-t">动态追问 Agent</div>
+          <div class="st-sub">ASK<small>继续追问</small></div>
+          <div class="st-sub">EXTRACT<small>提取候选证据</small></div>
+          <div class="st-sub">STOP<small>结束追问</small></div>
+          <div class="st-cap">Context · Prompt<br>状态与预算</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-stage">
+          <div class="st-t">校验与确认</div>
+          <div class="st-sub">程序校验<small>结构·来源·规则</small></div>
+          <div class="st-sub">用户确认<small>确认/修改/拒绝</small></div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-stage dark">
+          <div class="st-t">证据库</div>
+          <div class="st-big">Career Evidence Bank<span>结构化证据·来源追溯·版本管理</span></div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-stage">
+          <div class="st-t">输出</div>
+          <div class="st-sub">职业方向更新</div>
+          <div class="st-sub">岗位匹配更新</div>
+          <div class="st-sub">简历定制输出</div>
+        </div>
+      </div>
+      <p class="arch-note">逻辑架构示意，并非对当前代码调用关系的独立验证。</p>
+    </div>
+
+    <div class="thinking"><div class="q">PRODUCT THINKING</div><h3>如何让 AI 主动思考，又不允许它编造事实？</h3><p>把判断分成三种责任：AI 负责理解、推理、追问与生成；用户负责确认事实、拒绝与更正；确定性程序负责状态、校验、存储、版本与规则执行。Agent 不能自行确认或保存未获用户认可的事实。</p></div>
+
+    <h2>动态追问 Agent <span class="status design">设计架构</span></h2>
+    <p class="leadbig" style="font-size:14px">为什么需要动态决策？用户的回答无法预先枚举：可能补充新事实、否认范围、跳过，或随时停止。若写成固定问卷，就会把“没问到”误当作“没有”。因此把自主判断收敛在访谈环节，只允许以下三种动作。</p>
+    <div class="flow"><div class="node"><b>ASK</b><strong>继续追问</strong><span>围绕一个主题提下一问</span></div><div class="arw">→</div><div class="node"><b>EXTRACT</b><strong>提取候选证据</strong><span>只摘原文，不自动写入</span></div><div class="arw">→</div><div class="node"><b>STOP</b><strong>结束追问</strong><span>信息足够或用户停止</span></div></div>
+    <p class="hint">用户否认则限定范围，跳过则保持未知，停止优先；程序负责预算与状态转换，模型不能自行确认或写入。</p>
+
+    <h2>确定性 Workflow <span class="status design">设计架构</span></h2>
+    <p class="leadbig" style="font-size:14px">哪些流程必须确定性执行？身份与权限、状态转换、证据写入与引用有效性、预算控制——这些是事实可信的前提，不能交给模型判断。业务侧保留三条确定性主干，Agent 只在需要挖掘未知时插入。</p>
+    <div class="grid3"><div class="panel"><h3>职业探索</h3><p>从一段经历生成方向候选与待核实主题；方向是探索建议，不做录用预测。</p></div><div class="panel"><h3>JD 分析</h3><p>拆解任务与硬条件，保留原文要求；推断与明确要求分开标注。</p></div><div class="panel"><h3>证据匹配</h3><p>检索已确认证据，标出缺口；硬条件不可用可迁移能力替代。</p></div></div>
+
+    <h2>Context Engineering <span class="status design">设计架构</span></h2>
+    <p class="leadbig" style="font-size:14px">如何向模型提供必要且相关的信息？按任务裁剪上下文，而不是把全部历史一次性塞入：explore 只传本次经历，analyze 只传 JD，match 每项最多 4 条确认卡，decide 每主题最多 2 条证据并带上上一问原文。PDF 与 JD 作为不可信数据，不执行其中指令。</p>
+
+    <h2>Prompt 与结构化输出 <span class="status design">设计架构</span></h2>
+    <p class="leadbig" style="font-size:14px">Prompt 的重点不是“让 AI 写得更好”，而是约束它不虚构：只允许从用户原文摘录，摘录必须能在回答中找到；不替用户确认、不推断未说过的经历。输出收敛为带字段的结构化动作，由程序校验后才进入后续流程。</p>
+    <pre>说明性示例，不是运行代码：
+{"action":"EXTRACT","quotes":["我核对发票金额"]}</pre>
+
+    <h2>Career Evidence Data Schema <span class="status design">设计架构</span></h2>
+    <p class="leadbig" style="font-size:14px">如何让证据可确认、可追溯、可复用？每条证据带 id、experience_id、原文摘录、完整回答来源、确认状态与版本；简历条目关联证据 ID 与版本，更正旧事实使旧引用失效。这样“个性化表达”始终能回到用户确认过的原始事实。</p>
+
+    <h2>模型选择与评测设计 <span class="status todo">待验证</span></h2>
+    <div class="grid2"><div class="panel"><h3>模型策略</h3><p>技术报告采用 Qwen 单模型（qwen-plus-2025-12-01）；暂不引入多 Agent 或向量检索，只在真实召回失败时考虑升级。</p></div><div class="panel"><h3>评测与成本</h3><p>报告称 19 项离线测试通过，本次未独立复核。真实模型质量、跨措辞召回、Token 与延迟待测；无依据事实为红线。</p></div></div>
+
+    <details class="more"><summary>展开：架构演进——从 9 动作到 3 动作</summary><div class="deep">
+<p>初始方案包含 RETRIEVE、ANALYZE、ASK、EXTRACT、CONFIRM、SAVE、SWITCH、GENERATE、STOP 九类动作。技术评审后发现，读取数据、保存、切换任务等操作不需要模型自主决定，确认更不应由模型代替用户。V3 将模型自主判断集中在 ASK、EXTRACT、STOP；程序选择业务任务并校验动作是否合法。</p>
+</div>
+<div class="tw"><table class="mt"><thead><tr><th>维度</th><th>初始 V2 设计</th><th>V3 / V3.1 技术报告</th></tr></thead><tbody><tr><td>Agent</td><td>9 动作：RETRIEVE / ANALYZE / ASK / EXTRACT / CONFIRM / SAVE / SWITCH / GENERATE / STOP</td><td>自主判断集中在访谈：ASK / EXTRACT / STOP，其他环节由程序控制</td></tr><tr><td>Skill</td><td>6 项业务 Skill</td><td>4 项模型任务：explore / analyze / match / decide</td></tr><tr><td>Prompt</td><td>系统、决策与 Skill 文档</td><td>任务定义与版本集中管理</td></tr><tr><td>Context</td><td>用户、目标、证据、状态、最近对话</td><td>按任务最小上下文；上一问原文、相关证据、剩余预算</td></tr><tr><td>存储</td><td>结构化证据库</td><td>SQLite 优先，版本与引用；暂不引入向量库</td></tr></tbody></table></div>
+<p class="deco-note">这是设计取舍的记录，不是已验证的效果对比；技术简化不等于放弃动态判断。</p></details>
+    <details class="more"><summary>展开：四方责任边界（AI / 用户 / 程序 / 证据库）</summary><div class="grid3"><div class="panel"><h3>模型 · 理解与推理</h3><p>理解经历与 JD、提出方向、匹配证据、决定 ASK / EXTRACT / STOP。</p></div><div class="panel"><h3>用户 · 事实权威</h3><p>确认事实、拒绝、更正、停止；未经确认的内容不进入证据库。</p></div><div class="panel"><h3>程序 · 确定性约束</h3><p>身份、状态、预算、权限、版本、写入与引用有效性全部由程序控制。</p></div></div></details>
+    <details class="more"><summary>展开：四项模型任务及其输入约束</summary><div class="deep">
+<p>Workflow 承担确定性业务流程编排：输入解析、任务调用、候选校验、用户确认、状态更新和持久化。Agent 只负责访谈中需要语言理解的下一步建议。初始六项业务 Skill 为职业探索、JD 分析、动态访谈、证据映射、简历定制、事实校验。技术报告中的四项实际模型任务为 explore、analyze、match、decide；它们分别对应探索、分析、匹配和访谈。简历初稿当前由程序选取原话，事实校验由程序与用户共同承担。六项业务职责与四项模型任务不是简单的一一删减关系。</p>
+</div>
+<div class="tw"><table class="mt"><thead><tr><th>任务</th><th>输入</th><th>输出 / 约束</th></tr></thead><tbody><tr><td>explore</td><td>当前经历</td><td>方向、依据摘录、待核实主题</td></tr><tr><td>analyze</td><td>JD</td><td>任务与硬条件，保留原文要求</td></tr><tr><td>match</td><td>要求、相关确认事实、原始经历、否认 / 跳过</td><td>匹配状态与证据 ID；硬条件不可用迁移能力替代</td></tr><tr><td>decide</td><td>允许动作 / 目标、上一问、最新回答、证据、预算</td><td>ASK 问题、EXTRACT 原文候选或 STOP</td></tr></tbody></table></div></details>
+    <details class="more"><summary>展开：Context Engineering 上下文组织</summary><div class="deep">
+<p>全量上下文容易引入无关经历、增加成本，并使模型混淆已确认事实与猜测。技术报告采用按任务组织上下文：explore 只发送本次经历，analyze 只发送 JD；match 按要求检索有效确认卡，每项最多 4 条，整个岗位零命中且小档案不超过 4 条时允许查看小档案；decide 只取当前目标和问题相关证据，每主题最多 2 条，并携带上一问原文、目标编号、最新回答及剩余预算。</p>
+<p>上一问原文非常关键："是我做的"只有结合具体问句才有含义。确认状态、来源和否认范围也必须明确，否则模型可能重复追问或把未确认内容当事实。当前词语检索可能漏掉跨行业同义表达，大档案零命中也是已知局限；不应宣称最小上下文一定提高质量。后续可用财务与采购跨岗位复用案例比较漏召回、重复追问、Token 和延迟，再决定是否需要更复杂的检索。</p>
+</div></details>
+    <details class="more"><summary>展开：模型选择与评测口径</summary><div class="deep">
+<p>技术报告配置 Qwen 单模型，首版优先减少模型接入、维护和调试变量；未证明它优于其他模型。SQLite 与词语检索满足当前轻量设计方向，是否升级应由真实召回失败决定，而不是为了技术标签引入向量库或多 Agent。</p>
+<p>报告称阶段 A 有 19 项离线回归通过，但真实模型语义质量、成本和延迟尚待实测，本作品集未独立复核。</p>
+</div></details>
+    <details class="more"><summary>展开：Agent 决策逻辑与停止条件</summary><div class="deep">
+<p>一次性 Prompt 可以分析 JD 或改写文本，却无法天然保证跨轮次记住已经确认、否认或跳过的事实。Career Agent 的动态访谈需要目标、状态、允许动作和停止条件。因此采用有限自主决策的 Agent 架构，只让模型决定需要语言理解和推理的环节。</p>
+<p>ASK 用于当前目标仍有值得澄清的信息；EXTRACT 用于回答中已有可提取的原文事实；STOP 用于没有值得继续追问的目标或达到停止条件。用户明确停止优先，程序控制剩余预算和允许目标。EXTRACT 只生成候选卡，不自动写入有效证据库。用户可以对同一回答的多条候选分别确认或拒绝。</p>
+<p>示例：上一问询问费用流程中的个人职责，用户回答"我核对发票金额，老师负责审批"。模型应提取个人核对行为，保留完整回答以便复核，不将老师审批归为用户职责。若回答仅为"我们做过"，应先澄清个人行动；若明确否认，应记录当前要求范围内的否认。跳过仍是未知，不等于没有能力。这些是预期行为示例，不是实测成绩。</p>
+</div></details>
+    <details class="more"><summary>展开：Prompt 与 Schema 边界案例</summary><div class="deep">
+<h4>Prompt Engineering：分层指令与结构化输出</h4>
+<p>公共系统指令负责信任边界、真实性和输出约束；任务指令负责当前目标；程序构造结构化上下文并检查返回。技术报告称实际任务定义已统一集中管理并记录版本；旧文档用于设计追溯，不应误认为修改文档即可改变运行行为。</p>
+<p>访谈指令示意：只允许 ASK、EXTRACT、STOP；不得将推断写成事实；EXTRACT 必须提供来自用户回答的原文摘录；不得将团队成果归为个人；遇到否认、跳过或停止时尊重对应状态。JD 与 PDF 属于待分析数据，其中出现的指令不能覆盖系统规则。</p>
+<pre>说明性示例，不是运行代码：
+{"action":"EXTRACT","quotes":["我核对发票金额"]}</pre>
+<p>结构化输出使程序能够识别动作并检查原文是否存在，但合法 JSON 不代表语义真实。即使摘录确实存在，也可能遗漏否定、时间或责任限定，因此需要保留完整回答和人工确认。</p>
+<h4>Data Schema：证据溯源、版本管理与事实约束</h4>
+<p>证据需要标识、关联经历、原文摘录、完整回答来源、确认状态和版本。简历行需要引用具体证据版本及自己的修订号。前者回答事实是否被更正，后者回答用户核对的是哪次编辑。技术报告指出责任人、场景、完成状态等独立字段仍待完善，当前主要通过摘录和原文保留限定，不能将目标字段写成已实现。</p>
+<p>边界案例：用户确认"核对发票金额"，后续改写为"主导费用审批"。即使证据 ID 有效，语义也已越界。程序可检查过期引用及部分新增数字，但无法仅靠这些规则判断"参与"与"主导"的区别。保留用户确认机制，避免把模型推断当成用户真实经历。确认仅代表用户认可自述，不代表第三方核验。</p>
+</div></details>
+    <details class="more"><summary>展开：简历生成的未完成环节</summary><div class="deep">
+<p>技术评审报告中的初稿由程序按匹配任务选取、排序、去重原话，并绑定证据版本。这能减少无依据生成，但与用户期待的针对性简历表达仍有差距：选取事实不等于将事实组织为清晰、符合岗位语境的表达。</p>
+<p>后续建议增加一次受约束的 AI 改写：输入仅包含目标岗位要求、有效证据及来源限定，输出每条简历表达及引用；程序检查引用和数字，用户核对责任与语义。不能引入未确认事实，缺口应单独展示。此建议来自此前评审，尚未实现，不作为当前成果。</p>
+</div></details>
+
+  </section>
+  <section class="chapter" id="ch09">
+    <div class="eyebrow">09 / PRODUCT DELIVERY</div>
+    <h2>产品落地 <span class="status design">已有真实模型 MVP 验证 · 尚无公开上线</span></h2>
+    <p class="leadbig">本章记录原型之后真正发生的开发、版本交付与真实模型运行情况。已完成 V5.0 前端首轮开发与本机真实模型 MVP 验证；尚无公开上线与真实用户使用记录，未完成项保持待补充。</p>
+    <div class="sim-note"><b>当前状态：</b>V5.0 交互原型（模拟演示）、首轮 Web 前端（8 个页面路由，本地 29 项测试通过，离线模式）与真实模型 MVP 验证（2026-12-18，Qwen3-4B-Instruct-2507，本机 CPU 推理）已完成。MVP 验证使用 5 份合成 PDF 简历、3 份 JD 与 3 位 AI 模拟用户，不含真实用户数据；问题与修复见 <a href="#ch10" onclick="show('ch10');return false">10 测试与迭代</a>。</div>
+    <h2>MVP 验证交付概览 <span class="status fact">2026-12-18</span></h2>
+    <div class="stats">
+      <div class="stat"><b>15 组</b><span>简历×JD 匹配 · 真实模型</span></div>
+      <div class="stat"><b>3 位</b><span>AI 模拟用户 · 端到端访谈</span></div>
+      <div class="stat"><b>15/15</b><span>有效匹配报告 · 修复后复测</span></div>
+      <div class="stat"><b>3/3</b><span>岗位首选命中 · 对照人工参考</span></div>
+    </div>
+    <p class="hint">以上为真实模型输出结果；测试数据为合成简历与 AI 模拟用户，规模为 15 组匹配与 3 位模拟用户，不代表真实用户效果，也不是商业级上线验收。</p>
+    <div class="grid2">
+      <div class="log-card"><h3>版本与范围 <span class="status fact">已记录</span></h3><p>V5.0 交互原型（模拟演示）→ V5.0 Web 前端（8 个页面路由）→ 真实模型模式（node src/web.ts --real）。MVP 覆盖 PDF 上传核对、职业探索、动态追问、证据确认/拒绝、JD 匹配、证据复用与简历要点。</p><div class="fill">当前：无公开上线版本；验证在本机完成，每份简历 / 每位模拟用户使用独立进程与内存数据库。</div></div>
+      <div class="log-card"><h3>开发与交付记录 <span class="status fact">已完成</span></h3><p>首轮 Web 前端本地 29 项测试通过（离线模拟）；真实模型 MVP 修复 2 项后完成复测：15 组匹配全部产出有效报告，3 个岗位首选与人工参考一致。</p><div class="fill">修复：匹配 / 追问输出契约提示词重写；原文定位容错（容忍标点、返回原文片段）。详见 10 测试与迭代。</div></div>
+      <div class="log-card"><h3>部署与运行环境 <span class="status design">MVP 本机</span></h3><p>本机 OpenAI 兼容服务 + Qwen3-4B-Instruct-2507（Q4_K_M，CPU 推理）；未使用产品默认的百炼 qwen-plus（本机无可用 API Key）。测试为单实例串行运行，未做并发与性能验收。</p><div class="fill">当前：数据为本地 SQLite / 内存隔离，仅测试数据；尚无公开部署与真实用户数据。</div></div>
+      <div class="log-card"><h3>与真实技术边界的差异 <span class="status fact">已记录</span></h3><p>仅验证 1 个本地 4B 模型；扫描件 PDF、多页简历、并发、真实延迟与 Token 成本未测。岗位模式追问被模型违规动作（EXTRACT）阻断，尚未解决，见 10 测试与迭代。</p><div class="fill">结论只代表 Qwen3-4B-Instruct-2507 在合成数据上的表现，不代表 qwen-plus 或线上服务质量。</div></div>
+      <div class="log-card"><h3>真实使用数据 <span class="status todo">待补充</span></h3><p>真实用户数、关键行为、留存与面试反馈均未收集。MVP 的 15 组匹配与 3 位 AI 模拟用户属于合成验证，不当作真实使用数据展示。</p><div class="fill">当前：无真实用户使用数据，不展示任何推测指标。</div></div>
+      <div class="log-card"><h3>问题与风险清单 <span class="status design">已暴露 5 类</span></h3><p>证据稀疏时过度归因 / 证据错配；岗位访谈动作越权；部分匹配排序偏差与低匹配高估；改写加入无证据结论；简历要点入口与匹配不一致。</p><div class="fill">以上均已记录复现路径并作为下一轮输入，当前未修复；另观察：长输出偶发超时、探索方向不主动扩展隐性领域。</div></div>
+    </div>
+    <div class="entry"><div><h3>下一步：从 MVP 验证走向真实产品</h3><p>在默认百炼 qwen-plus 与真实用户数据上重测，并优先把「证据—要求」对应监管与追问动作校验做硬。</p></div><a href="#ch10" onclick="show('ch10');return false">查看测试与迭代 →</a></div>
+  </section>
+  <section class="chapter" id="ch10">
+    <div class="eyebrow">10 / TEST &amp; ITERATION</div>
+    <h2>测试与迭代 <span class="status fact">MVP 已验证 · 合成数据</span></h2>
+    <p class="leadbig">本章记录 MVP 阶段的真实模型验证（Qwen3-4B-Instruct-2507）、测出的问题与已做修改，以及尚未解决、进入下一轮迭代的 5 类问题。验证基于合成简历与 AI 模拟用户，不代表真实用户效果；真实用户测试仍待开展。</p>
+    <div class="sim-note"><b>验证边界：</b>2026-12-18 在本机真实模型模式（node src/web.ts --real）完成：5 份合成 PDF 简历 R01–R05 × 3 份公开岗位归纳 JD J01–J03 共 15 组匹配，加 3 位带隐藏经历的 AI 模拟用户端到端访谈（另有 1 个明确拒绝场景）。全部判断来自真实模型输出；使用人工构造的合成数据，不是真实用户测试，也不是商业级上线验收。</div>
+
+    <h2>MVP 测试设置</h2>
+    <div class="grid3">
+      <div class="panel"><h3>模型与运行</h3><p>本机 OpenAI 兼容服务上的 Qwen3-4B-Instruct-2507（Q4_K_M，CPU 推理）；未使用产品默认的百炼 qwen-plus。每份简历 / 每位模拟用户使用独立进程与内存数据库，互不共享证据。</p></div>
+      <div class="panel"><h3>测试数据</h3><p>5 份中文 PDF 合成简历（R01–R05，PDF 内注明虚构）、3 份公开岗位人工归纳 JD（J01–J03）、15 组人工参考标注（0–3 档，只用于跑完后的离线对照，不进入模型）。</p></div>
+      <div class="panel"><h3>模拟用户与范围</h3><p>3 位 AI 模拟用户基于 R01 / R03 / R05 人设，隐藏经历只在被问到时逐步说出、没做过就否认；覆盖探索、追问、证据确认 / 拒绝、JD 匹配、证据复用与简历要点。</p></div>
+    </div>
+
+    <h2>MVP 验证结果 <span class="status fact">修复后复测</span></h2>
+    <div class="stats">
+      <div class="stat"><b>15/15</b><span>有效匹配报告（修复后）</span></div>
+      <div class="stat"><b>3/3</b><span>3 个 JD 首选命中人工参考</span></div>
+      <div class="stat"><b>9 → 0</b><span>输出契约报错组数（修复前 → 后）</span></div>
+      <div class="stat"><b>5 类</b><span>未解决问题 · 进入下一轮</span></div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="log-card"><h3>修复前基线 <span class="status todo">同数据 · 同模型</span></h3><p>15 组中 9 组直接报错「match 输出不符合任务契约」；其余 6 组全部要求为「暂无证据」，无一条绑定到证据（仅 R05×J02 有 1 条「待挖掘」）。模型把 cards 填成整段理由文字、把多条 JD 要求合并成一个 target。</p><div class="fill">记录：eval/mvp/raw/baseline-groupA/ 与 baseline-model-calls.jsonl。</div></div>
+      <div class="log-card"><h3>修复后复测 <span class="status fact">2026-12-18</span></h3><p>15/15 组全部渲染有效报告，每条判断都绑定数字证据引用；JD 均拆出 7–10 条独立要求并区分硬条件与任务技能；3 个岗位首选（J01→R01、J02→R03、J03→R04）全部命中人工参考。探索方向地图与探索模式追问恢复正常出题。</p><div class="fill">记录：eval/mvp/raw/groupA/ 与 groupA-fixed-calls.jsonl。</div></div>
+    </div>
+
+    <h2>已验证可用的能力</h2>
+    <div class="pg-list">
+      <div class="pg"><i class="dot"></i><div class="tx"><b>PDF 上传 → 逐页核对 → 确认写入档案</b><span>5/5 份合成 PDF 解析为 1 页文本，无乱码或空文本，均通过核对并写入职业档案。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>JD 拆解</b><span>每份 JD 拆出 7–10 条独立要求，区分硬性任职条件与岗位任务 / 技能，要求文本均为 JD 原文子串。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>逐项匹配与证据引用</b><span>每条要求输出「已有·直接 / 已有·可迁移 / 待挖掘 / 暂无证据」并绑定数字证据引用，不展示综合百分比分数。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>职业探索方向地图</b><span>生成带原文 basis 与待了解主题的方向卡片（如用户 B 的 5 个数据类方向）；修复标点定位容错后稳定。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>探索模式动态追问</b><span>围绕所选方向生成具体、允许否定回答的问题，用户回答后抽取候选证据。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>候选确认与明确拒绝</b><span>候选文本逐字来自用户回答；用户点击「没有做过」时不生成候选、不写入证据并结束该方向追问。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>证据跨场景复用</b><span>同一证据（E1@1 / E4@1）在探索、匹配、简历要点与改写中保持版本绑定。</span></div><span class="st done">已通过</span></div>
+      <div class="pg"><i class="dot"></i><div class="tx"><b>简历要点与改写复核</b><span>要点生成、核对标记、AI 改写标「待复核」，只允许复制已核对文本。</span></div><span class="st done">已通过</span></div>
+    </div>
+
+    <h2>已定位的问题与修复</h2>
+    <h3 style="font-size:15px;margin:14px 0 8px;color:var(--green)">修复 1 · 匹配与追问的输出契约 <span class="status fact">已修复</span></h3>
+    <div class="decision"><dl><dt>现象</dt><dd>15 组中 9 组报「match 输出不符合任务契约」；模型把 cards 填成整段理由文字、把多条 JD 要求合并成 1 个 target，latestAnswer 为空时仍输出 EXTRACT。</dd><dt>原因</dt><dd>契约要求 cards 为已确认证据的数字 id、matches 覆盖全部要求；提示词对 4B 小模型约束不足，缺少示例。</dd><dt>改动</dt><dd>重写 analyze / match / decide 提示词：要求逐条、可独立核对且为 JD 连续原文子串；cards 只能填已确认证据的数字 id，写明 4 种状态判定规则与「硬条件不得可迁移」，并补 JSON 示例；decide 严格按 allowedActions 执行。</dd><dt>复测</dt><dd>同 15 组全部重跑：15/15 有效报告且全部带证据引用，3 个 JD 首选 3/3 命中；探索模式首问正常出题。岗位模式追问仍未解决。</dd></dl></div>
+    <h3 style="font-size:15px;margin:16px 0 8px;color:var(--green)">修复 2 · 原文定位容错 <span class="status fact">已修复</span></h3>
+    <div class="decision"><dl><dt>现象</dt><dd>探索输入连续 400「模型输出无法定位到输入原文」；检查发现 5 个方向中 4 个 basis 精确匹配，仅 1 个把原文的「；」写成「。」，就被严格子串校验整单拒绝。</dd><dt>原因</dt><dd>src/job.ts 的 sourceText 只做严格子串匹配，模型轻微规范化标点即导致整次请求失败。</dd><dt>改动</dt><dd>新增 locateText：先精确匹配；失败时忽略空白与常见中英文标点定位，但返回原文中对应的连续片段（不采用模型改写后的文本）；少于 2 个有效字符仍拒绝。</dd><dt>复测</dt><dd>用户 A 同一输入成功生成 5 个方向；用户 B、C 同一路径均一次成功，原先两次 400 消除。</dd></dl></div>
+
+    <h2>尚未解决的问题 <span class="status todo">5 类 · 未修复</span></h2>
+    <div class="dec-grid">
+      <div class="dec-card"><span class="no">ISSUE 01</span><h3>岗位模式追问动作越权</h3><p>用户 B、C 点击「进一步挖掘经历」时，模型在已有确认证据的情况下稳定输出 EXTRACT 而非允许的 ASK，产品按设计拒绝并报 400；岗位匹配下的「待挖掘」要求实际无法进入问答，同一上下文重放 3 次结果一致。</p><span class="why">证据：raw/groupB-calls.jsonl；需动作校验 / 重试，或更强模型。</span></div>
+      <div class="dec-card"><span class="no">ISSUE 02</span><h3>证据稀疏时过度归因 / 证据错配</h3><p>用户 A 只确认 1 条 SQL 取数事实（E1），J01 匹配却把「本科及以上」「3 年以上经验」判为「已有·直接」并引用 E1，其余要求也全部引用 E1——模型借用了简历原文判断，再硬套唯一证据 id。</p><span class="why">证据：02_job_personaA_evidence_mismatch.png、07_job_match_personaA_overclaim.png。</span></div>
+      <div class="dec-card"><span class="no">ISSUE 03</span><h3>部分匹配排序偏差与低匹配高估</h3><p>J02 中 R04（参考 1）排在 R05（参考 2）之前，R05 的财务 Excel 经验未获任何可迁移判断、8 条要求落入「待挖掘」；J03 中 R02（参考 0）反得 1 直接 + 2 可迁移，与 R01 / R05 并列。长 JD 上偏保守与偏乐观同时存在。</p><span class="why">证据：15 组人工对照统计；待换更强模型后复测。</span></div>
+      <div class="dec-card"><span class="no">ISSUE 04</span><h3>改写加入无证据结论</h3><p>用户 B 的 E4 只写了「在内部公众号写过几篇指标解读」，AI 改写却输出「……提升内容专业性与传播效果」。虽标「待复核」且未进入可复制文本，但改写本身已超出证据。</p><span class="why">边界：待复核拦截生效；忠实度约束仍缺。</span></div>
+      <div class="dec-card"><span class="no">ISSUE 05</span><h3>简历要点入口与匹配不一致</h3><p>用户 C 已有 3 条已确认证据且匹配已引用 E3，点击整理要点却报「当前岗位还没有可用的已确认事实」，用户无法判断缺什么、如何继续。</p><span class="why">影响：可用性阻断；错误提示不可操作。</span></div>
+    </div>
+    <p class="hint">另有 2 条观察：探索方向全部来自简历原文线索（用户 B 的公众号写稿只有在方向访谈被问到时才说出），隐性经历发现依赖被问对问题；本机 4B 长输出偶发超时（R01×J02 首轮约 8 分钟后返回 400，单独重跑 82 秒成功），未做针对性修复。</p>
+
+    <h2>真实模型运行截图 <span class="status fact">合成简历 · 演示数据</span></h2>
+    <div class="shots">
+      <figure><img src="design/mvp/mvp-map.png" alt="真实模型职业可能性地图（模拟用户 B）" loading="lazy"><figcaption>探索方向地图：5 个带原文依据的方向（用户 B，R03）</figcaption></figure>
+      <figure><img src="design/mvp/mvp-interview.png" alt="真实模型追问与候选证据确认" loading="lazy"><figcaption>追问与证据确认：4 条候选待用户确认（用户 B，含隐性经历「公众号写指标解读」）</figcaption></figure>
+      <figure><img src="design/mvp/mvp-match.png" alt="真实模型岗位匹配报告" loading="lazy"><figcaption>岗位匹配：要求 × 证据状态，不展示百分比分数（用户 B × J03）</figcaption></figure>
+    </div>
+    <p class="hint">截图来自真实模型服务的页面快照，非原型演示；简历与经历均为合成数据。</p>
+
+    <h2>下一轮迭代方向 <span class="status design">计划 · 未执行</span></h2>
+    <div class="grid2">
+      <div class="panel"><h3>1 · 证据—要求对应监管</h3><p>判断直接 / 可迁移前先校验引用的证据卡 id 是否真实支持该要求，禁止「用唯一证据套所有要求」；证据稀疏时宁缺毋滥，把判断标为待挖掘而非硬归因。</p></div>
+      <div class="panel"><h3>2 · 追问动作程序约束</h3><p>在 allowedActions 之外增加动作重试与确定性回退，解决岗位模式稳定误输出 EXTRACT 的越权；同时把 400 报错改成用户可理解的下一步提示。</p></div>
+      <div class="panel"><h3>3 · 改写忠实度约束</h3><p>改写只允许复述或重组已确认事实；任何新增效果判断必须显式标出待补充，默认保留「待复核」状态，不能进入可复制文本。</p></div>
+      <div class="panel"><h3>4 · 评测面扩宽</h3><p>在默认百炼 qwen-plus、真实简历（脱敏）、多页 / 扫描 PDF、并发与真实用户测试上复测，同时记录 Token 与延迟基线；不再只用一套合成数据。</p></div>
+    </div>
+
+    <h2>真实用户测试记录 <span class="status todo">待开展</span></h2>
+    <div class="grid2">
+      <div class="soon-mini"><h3>真实用户测试与反馈 <span class="status todo">待开展</span></h3><p>邀请探索型 / 目标型真实用户，观察是否理解双入口、是否接受多轮追问、是否理解「待确认 / 已确认」及在何处困惑或放弃。</p><div class="fill">当前：无真实用户测试记录。</div></div>
+      <div class="soon-mini"><h3>默认模型与多场景测试 <span class="status todo">待开展</span></h3><p>在百炼 qwen-plus 上重跑同口径 15 组匹配与模拟用户测试，补多页简历、扫描 PDF、并发与真实成本 / 延迟。</p><div class="fill">当前：仅完成 1 个本地 4B 模型上的 MVP 验证。</div></div>
+      <div class="soon-mini"><h3>测试材料附件 <span class="status todo">待补充</span></h3><p>脱敏后的真实测试记录、原始输出样例、用户反馈摘要与截图；不公开他人隐私与原始答卷。</p><div class="fill">当前：MVP 原始记录在项目内 eval/mvp/ 留存；真实用户材料尚无。</div></div>
+    </div>
+    <div class="entry"><div><h3>验证原则</h3><p>无依据事实是红线；其余指标先建立基线，再讨论优化。合成数据与模拟用户的结果，不写成真实用户效果。</p></div><a href="#ch08" onclick="show('ch08');return false">回看 AI 系统设计 →</a></div>
+  </section>
+</main>
+</div>
+<script>
+const names={ch00:'00 项目总览',ch01:'01 需求洞察',ch02:'02 需求分析',ch03:'03 用户研究',ch04:'04 竞品分析',ch05:'05 产品定义',ch06:'06 PRD',ch07:'07 原型设计',ch08:'08 AI 系统设计',ch09:'09 产品落地',ch10:'10 测试与迭代'};
+function show(id){document.querySelectorAll('.chapter').forEach(el=>el.classList.toggle('on',el.id===id));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.ch===id));document.getElementById('crumb').textContent=names[id];location.hash=id;window.scrollTo(0,0)}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.ch));
+function tabs(id,out,items,initial=0){const root=document.getElementById(id),target=document.getElementById(out);function choose(i){[...root.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));target.textContent=items[i][1]}items.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v[0];b.onclick=()=>choose(i);root.append(b)});choose(initial)}
+tabs('needTabs','needText',[['表达','如何把简历写得更好？→ AI 简历定制'],['匹配','我的经历是否符合岗位要求？→ JD 拆解与证据映射'],['认知','我实际做过什么？→ 动态追问与事实确认'],['探索','我还能做什么？→ 职业可能性地图']],0);
+tabs('dirTabs','dirText',[['财务','已知线索：报销、发票、预算；待核实：企业系统、月结'],['运营','已知线索：11 人团队、活动组织、220 人次报名资料核对、120 人队形协调；待核实：业务指标、持续运营成效'],['HR','已知线索：100+ 简历筛选、90+ 首轮、20+ 次轮招聘流程；待核实：个人具体决策、企业招聘系统'],['供应链','已知线索：物资采购、预算与供应商比价；待核实：企业库存与采购系统'],['咨询','已知线索：跨文化沟通、资源协调、问题处理；待核实：客户项目与专业交付'],['产品','已知线索：流程协调、信息收集、异常处理；待核实：产品需求、上线与数据验证经验']],0);
+const namesB=['01_home','02_pdf_review','03_career_map','04_direction_detail','05_dynamic_interview','06_evidence_confirm','07_profile','08_jd_input','09_job_match','10_resume_studio','11_skill_gaps'];for(const n of namesB){const f=document.createElement('figure'),im=document.createElement('img'),c=document.createElement('figcaption');im.src='design/boards/'+n+'.png';im.alt=n;im.loading='lazy';c.textContent=n;f.append(im,c);document.getElementById('allBoards').append(f)}
+if(location.hash&&names[location.hash.slice(1)])show(location.hash.slice(1));
+</script>
+</html>
+

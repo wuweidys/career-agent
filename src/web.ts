@@ -222,6 +222,7 @@ function page(error = '', input = '', section = '/home', view = '') {
 // ---------- 首页：双入口 ----------
 function renderHome() {
   return `<div class="hero">
+  <a class="btn" href="/prototype-v5.html">30 秒模拟体验 · 从一句专业介绍开始 →</a>
   <p class="eyebrow">YOUR EXPERIENCE, YOUR POSSIBILITY</p>
   <h1 class="h1">每一段经历，都有更多可能。</h1>
   <p class="lead">从真实经历出发，发现职业方向，或对照心仪岗位整理有依据的个人优势。</p>
@@ -242,7 +243,7 @@ function exploreEntryForm(text: string) {
   const tags = ['校园活动', '课程作业', '实习经历', '个人项目', '兴趣爱好'];
   return `<form method="post" action="/explore/run" data-loading="正在分析你的经历，请稍候…">
     <label class="label" for="fact">描述一段经历 <span class="tiny">（最多 1800 字）</span></label>
-    <textarea id="fact" name="fact" required maxlength="1800" rows="7" data-counter="expLen" data-submit="exploreBtn" placeholder="例如：我在学校运动会负责经费管理、物资采购，也参与活动当天的人员协调……">${escape(text)}</textarea>
+    <textarea id="fact" name="fact" required maxlength="1800" rows="7" data-counter="expLen" data-submit="exploreBtn" placeholder="例如：我是金融专业的学生">${escape(text)}</textarea>
     <div class="row between mt wrap-row">
       <div class="muted">灵感提示：<span id="expLen">${text.length}</span>/1800</div>
       <div class="row wrap-row">${tags.map(tag => `<button type="button" class="btn small alt" onclick="appendTag(this,'我参与的${tag}：')">${tag}</button>`).join('')}</div>
@@ -734,6 +735,16 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('ok');
       return;
+    }
+    const asset = req.url === '/portfolio' ? '/index.html' : req.url ?? '';
+    if (/^\/(index\.html|prototype-v5\.html|full\.html|demo\.mp4|design\/(boards|v5|mvp)\/[a-z0-9_-]+\.png)$/.test(asset)) {
+      try {
+        const file = readFileSync(fileURLToPath(new URL('../showcase' + asset, import.meta.url)));
+        if (asset.endsWith('.png')) res.setHeader('Content-Type', 'image/png');
+        if (asset.endsWith('.mp4')) res.setHeader('Content-Type', 'video/mp4');
+        res.end(file);
+        return;
+      } catch { /* Try existing design assets below. */ }
     }
     if (req.url === '/portfolio') {
       try { res.end(readFileSync(fileURLToPath(new URL('../portfolio.html', import.meta.url)), 'utf8')); }

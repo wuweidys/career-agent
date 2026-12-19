@@ -356,7 +356,7 @@ export const clientScript = String.raw`
 
   // 示例 JD 仅填充输入框，分析与匹配仍走真实流程 / 当前模型模式
   var DEMO_JD = '协助进行活动预算编制、费用记录与核对\n使用 Excel 整理业务数据并制作基础报表\n协助处理票据登记与费用报销\n具有财务或相关项目实践经验，工作认真细致';
-  var DEMO_EXP = '我在学校运动会中负责活动经费管理和物资采购，预算为3000元，实际支出2400元；我还参与了票据核对和活动协调。';
+  var DEMO_EXP = '我是金融专业的学生';
   var fill = document.getElementById('fillJD');
   if(fill){
     fill.addEventListener('click', function(){
