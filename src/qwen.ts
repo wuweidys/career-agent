@@ -55,7 +55,11 @@ export function qwenModel(key: string, ledger: DatabaseSync, send: typeof fetch 
           ...(dashscopeExtras ? {enable_thinking:false, enable_search:false, response_format:{type:'json_object'}} : {})}),
         signal:AbortSignal.timeout(timeoutMs),
       });
-      if (!response.ok) throw new Error(`模型服务请求未成功（HTTP ${response.status}）`);
+      if (!response.ok) {
+        const detail = (await response.text().catch(() => '')).trim();
+        const safe = detail.length > 300 ? detail.slice(0, 300) + '…' : detail;
+        throw new Error(`模型服务请求未成功（HTTP ${response.status}）${safe ? '：' + safe : ''}`);
+      }
       const result = await response.json();
       const input = result.usage?.prompt_tokens;
       const output = result.usage?.completion_tokens;
