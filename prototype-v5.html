@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从一句话到一条简历 · Career Agent</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(92%,740px);background:#f5f6ef;color:#183f36;font:16px/1.7 system-ui,"Microsoft YaHei"}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding:24px 0;font-size:14px}strong{font: bold 23px Georgia}a{color:#176554}nav{font-size:14px;color:#61776f;margin:14px 0 24px}nav span{flex:1;border-top:4px solid #dbe3db;padding-top:8px}nav .on{border-color:#168466;color:#176554;font-weight:bold}main{background:white;border:1px solid #dde6de;border-radius:24px;padding:clamp(18px,4vw,38px);box-shadow:0 14px 40px #123d3009}h1{font-size:clamp(23px,4vw,30px);line-height:1.4;margin:10px 0}small,footer{color:#526d63;font-size:14px}button,input,textarea{font:inherit;color:inherit;padding:13px 18px;border:1px solid #bbd4c7;border-radius:12px;background:white;width:100%;margin-top:10px;text-align:left}textarea{resize:vertical}button{cursor:pointer;font-weight:600}button:hover,button:focus-visible{background:#edf7ee;border-color:#15745c}button.primary{background:#155943;color:white;text-align:center}button.primary:hover{background:#24765d}aside{background:#edf5ee;padding:14px 18px;border-radius:12px;margin:14px 0}footer{margin:22px 0}b{color:#16725b}
+</style>
+<header><strong>Career Agent</strong>模拟访谈 · 仅本页有效</header><nav></nav><main aria-live="polite"></main>
+<footer><a href="index.html">项目分析案例</a><a href="demo.mp4">观看演示视频</a><a href="full.html">自由探索完整原型 ↗</a></footer>
+<script>
+const main=document.querySelector('main')
+const paths=[
+ ['我整理了课程作业里的公司数据','数据分析','你是怎么整理数据的？','我用 Excel 按年份整理了两家公司的营收数据','我从年报里摘录了两家公司的营收数据','数据整理','独立建立财务模型'],
+ ['我负责小组汇报','研究助理','汇报里，哪些内容是你亲自完成的？','我把组员的分析结论整理成演示文稿','我在课堂上讲解了小组的研究结论','研究成果展示','独立完成行业研究']
+]
+let path,answer
+function screen(n,title,html,buttons){
+ document.querySelector('nav').innerHTML=['说说背景','追问细节','确认事实','岗位匹配'].map((s,i)=>'<span class="'+(i<=n?'on':'')+'">0'+(i+1)+' '+s+'</span>').join('')
+ main.innerHTML='<small>Career Agent　/　'+(n===0?'约 30 秒 · 无需上传简历':'职业探索')+'</small><h1>'+title+'</h1>'+html
+ for(const [label,action,primary] of buttons){
+ const button=document.createElement('button')
+ button.textContent=label
+ if(primary)button.className='primary'
+ button.onclick=action
+ main.append(button)
+ }
+ window.scrollTo(0,0)
+}
+function start(){
+ screen(0,'只知道专业，能写出简历吗？','<p>先发送这句开场白，再选一个回答，看看哪些细节值得写进简历。</p><input aria-label="示例开场白" readonly value="我是金融专业的学生">',[['发送这句话 →',ask,true]])
+}
+function ask(){
+ screen(1,'最近一次小组作业，你做了什么？','<aside>你　｜　我是金融专业的学生</aside><p>专业只能说明学习背景。选一件你亲自做过的事，我会接着问。</p>',[...paths.map(p=>[p[0],()=>{path=p;detail()}]),['暂时想不起来',()=>screen(1,'可以先跳过','<p>目前只有专业信息，暂不推断岗位能力。回想一下，最后交的表格或汇报里，哪一部分出自你手？</p>',[['回到小组作业',ask,true],['重新开始',start]])]])
+}
+function detail(){
+ screen(1,path[2],'<aside>你　｜　'+path[0]+'</aside><p>可以先探索「'+path[1]+'」方向。选择最接近实际分工的回答。</p>',[...path.slice(3,5).map(s=>[s,()=>{answer=s;review()}]),['换一项分工',ask]])
+}
+function review(){
+ screen(2,'这条记录准确吗？','<aside>你的回答　｜　'+answer+'</aside><label>候选证据 · 可修改，确认后才用于岗位匹配<textarea rows="2" maxlength="160"></textarea></label>',[['确认并查看岗位匹配 →',match,true],['不准确，重新回答',detail]])
+ main.querySelector('textarea').value=answer
+}
+function match(){
+ const field=main.querySelector('textarea'),fact=field.value.trim()
+ if(!fact){field.required=true;field.value='';field.reportValidity();return}
+ const known=fact===answer
+ screen(3,path[1]+'实习生','<p>示例岗位要求　｜　'+path[5]+'、'+path[6]+'</p><aside><b>'+(known?'有证据支持 · '+path[5]:'已修改 · 需自行核对岗位相关性')+'</b><br>待补充 · '+path[6]+'，暂不写入简历</aside><small>原句　我是金融专业的学生</small><p><b>简历要点 · 来自已确认的 E1</b><br><span></span></p><details><summary>查看证据来源 E1</summary><p></p></details>',[['换个分工，比较结果',ask],['重新开始',start]])
+ main.querySelector('span').textContent=known?'课程小组作业中，'+fact.slice(1)+'。':fact
+ main.querySelector('details p').textContent=fact
+}
+location.hash==='#ask'?ask():start()
+</script></html>
