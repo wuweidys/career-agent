@@ -43,9 +43,9 @@ function locateText(value: string, source: string): { start: number; end: number
   return { start: map[at], end: map[at + target.length - 1] + 1 };
 }
 function sourceText(value: unknown, source: string) {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('模型输出无法定位到输入原文');
+  if (typeof value !== 'string' || !value.trim()) throw new Error('模型输出无法定位到输入原文（依据为空）');
   const span = locateText(value.trim(), source);
-  if (!span) throw new Error('模型输出无法定位到输入原文');
+  if (!span) throw new Error(`模型输出的依据无法在原文定位。模型返回：「${String(value).slice(0, 160)}」；请重试或换用遵循逐字摘录的模型。`);
   return source.slice(span.start, span.end);
 }
 
