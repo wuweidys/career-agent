@@ -124,7 +124,7 @@ test('百炼适配器按 usage 入账；达到预算后不发送请求', async t
     ]});
   });
   const context = {allowedActions:['STOP'],allowedTargets:[],asked:[],previousTarget:null,
-    previousQuestion:null,latestAnswer:null,rawExperience:'校园活动',confirmed:[],remainingQuestions:5};
+    previousQuestion:null,latestAnswer:null,previousError:null,rawExperience:'校园活动',confirmed:[],remainingQuestions:5};
   assert.deepEqual(await model('decide', context), {action:'STOP'});
   assert.equal(db.prepare('SELECT units FROM model_usage').get()?.units, 2400);
   db.exec('UPDATE model_usage SET units=50000000');

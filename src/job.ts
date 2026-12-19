@@ -3,6 +3,7 @@ import { EvidenceStore } from './store.ts';
 import { runTask } from './tasks.ts';
 import type { Model } from './tasks.ts';
 import { selectEvidence } from './evidence-context.ts';
+import { evidenceSupports } from './evidence-guard.ts';
 export type { Model, Task } from './tasks.ts';
 const states = ['direct', 'transferable', 'needs_exploration', 'unknown'] as const;
 type MatchState = typeof states[number] | 'confirmed_gap';
@@ -46,6 +47,11 @@ function sourceText(value: unknown, source: string) {
   const span = locateText(value.trim(), source);
   if (!span) throw new Error('模型输出无法定位到输入原文');
   return source.slice(span.start, span.end);
+}
+
+function fallbackQuestion(target: Requirement) {
+  const label = target.text.length > 60 ? target.text.slice(0, 60) + '…' : target.text;
+  return `关于「${label}」，你本人实际做过什么？请说明具体场景和你负责的部分；如果没做过，可以选择“没有做过”。`;
 }
 
 export async function exploreCareers(model: Model, experience: string) {
@@ -139,18 +145,27 @@ export class JobInterview {
       used.add(requirement.id);
       const state = states.find(state => state === row.state);
       if (!state) throw new Error('匹配状态无效');
-      const cards = list(row.cards, 8).map(id => {
+      const cited = list(row.cards, 8).map(id => {
         if (typeof id !== 'number' || !evidence.some(item => item.id === id)) {
           throw new Error('匹配只能引用当前已确认的证据');
         }
         return id;
       });
       const supported = state === 'direct' || state === 'transferable';
-      if (supported !== Boolean(cards.length)) throw new Error('匹配状态与证据引用不一致');
+      if (supported !== Boolean(cited.length)) throw new Error('匹配状态与证据引用不一致');
       if (requirement.kind === 'eligibility' && state === 'transferable') throw new Error('硬条件不能由迁移经验满足');
-      if (!supported && this.denied.has(requirement.id)) return {requirement, state: 'confirmed_gap' as const, cards: []};
-      if (!supported && this.skipped.has(requirement.id)) return {requirement, state: 'unknown' as const, cards: []};
-      return {requirement, state, cards};
+      // 程序侧监管：每条引用都要能在证据原文里找到与要求相关的依据；找不到就降级为“待挖掘”，
+      // 不把无关的已确认事实当成结论（例如只确认过一条 SQL 取数，却用它支撑“本科/3 年经验”）。
+      const kept = supported
+        ? cited.filter(id => evidenceSupports(requirement, evidence.find(item => item.id === id)!.text))
+        : [];
+      let finalState: MatchState = state;
+      if (supported && !kept.length) finalState = 'needs_exploration';
+      if (finalState !== 'direct' && finalState !== 'transferable') {
+        if (this.denied.has(requirement.id)) return {requirement, state: 'confirmed_gap' as const, cards: []};
+        if (this.skipped.has(requirement.id)) return {requirement, state: 'unknown' as const, cards: []};
+      }
+      return {requirement, state: finalState, cards: kept};
     });
     this.matches = matches.sort((a, b) => a.requirement.id - b.requirement.id);
     this.matchCurrent = true;
@@ -169,27 +184,53 @@ export class JobInterview {
     if (previous) topics.push(previous.text);
     if (this.question) topics.push(this.question.text);
     const confirmed = selectEvidence(this.evidence(), topics, 'decide');
-    const result = object(await runTask(this.model,'decide', {
-      allowedActions: [...(available.length ? ['ASK'] : []), ...(answer ? ['EXTRACT'] : []), 'STOP'],
-      allowedTargets: available, asked: [...this.asked], previousTarget: active,
-      previousQuestion: this.question?.text ?? null, latestAnswer: answer, rawExperience: this.experience, confirmed,
-      remainingQuestions: 5 - this.totalQuestions,
-    }));
-    if (result.action === 'STOP') return {action: 'STOP'};
-    if (result.action === 'EXTRACT' && answer) {
-      const excerpts = result.excerpts === undefined
-        ? [sourceText(result.excerpt, answer) && answer]
-        : list(result.excerpts, 16).map(value => sourceText(value, answer));
-      if (!excerpts.length) throw new Error('没有可确认的候选事实');
-      return {action: 'EXTRACT', excerpts};
+    const allowedActions = [...(available.length ? ['ASK'] : []), ...(answer ? ['EXTRACT'] : []), 'STOP'];
+    const context = {
+      allowedActions, allowedTargets: available, asked: [...this.asked], previousTarget: active,
+      previousQuestion: this.question?.text ?? null, latestAnswer: answer, rawExperience: this.experience,
+      confirmed, remainingQuestions: 5 - this.totalQuestions,
+    };
+    let previousError: string | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = object(await runTask(this.model,'decide', { ...context, previousError }));
+      if (result.action === 'STOP') return {action: 'STOP'};
+      if (result.action === 'EXTRACT') {
+        if (!answer) {
+          previousError = '本轮 latestAnswer 为 null，不允许 EXTRACT，只能 ASK 或 STOP';
+          continue;
+        }
+        try {
+          const excerpts = result.excerpts === undefined
+            ? [sourceText(result.excerpt, answer) && answer]
+            : list(result.excerpts, 16).map(value => sourceText(value, answer));
+          if (!excerpts.length) throw new Error('没有可确认的候选事实');
+          return {action: 'EXTRACT', excerpts};
+        } catch (error) {
+          previousError = `EXTRACT 的 excerpts 必须逐字来自 latestAnswer 原文（${error instanceof Error ? error.message : '无法定位'}），请改正，或改用 ASK / STOP`;
+          continue;
+        }
+      }
+      if (result.action === 'ASK') {
+        const target = available.find(row => row.id === result.target);
+        if (target && typeof result.question === 'string' && result.question.trim()
+          && result.question.length <= 180 && result.question !== this.question?.text) {
+           // 只规范模型问题中夹在中文动词前的副词。保留工具名、原始回答与证据。
+          const question = result.question.replace(/([\p{Script=Han}])\s*\bpersonally\b\s*(?=[\p{Script=Han}])/giu, '$1亲自');
+          if (question === this.question?.text) {
+            previousError = '请勿重复上一问';
+            continue;
+          }
+          return {action: 'ASK', target: target.id, question};
+        }
+        previousError = 'ASK 的 target 必须是 allowedTargets 中的编号，question 为 1–180 字且不能重复上一问；请改正或输出 STOP';
+        continue;
+      }
+      previousError = '只能使用 allowedActions 中的动作；请改正后重新输出';
     }
-    const target = available.find(row => row.id === result.target);
-    if (result.action === 'ASK' && target && typeof result.question === 'string'
-      && result.question.trim() && result.question.length <= 180
-      && result.question !== this.question?.text) {
-      return {action: 'ASK', target: target.id, question: result.question};
-    }
-    throw new Error('模型建议的操作超出了本轮允许的范围');
+    // 模型连续两次不遵守允许动作：由程序兜底继续访谈，不把整轮操作以 400 阻断。
+    const fallback = available.find(row => row.id !== active) ?? available[0];
+    if (!fallback) return {action: 'STOP'};
+    return {action: 'ASK', target: fallback.id, question: fallbackQuestion(fallback)};
   }
 
   private show(next: Exclude<Next, {action:'EXTRACT'}>) {
@@ -252,8 +293,12 @@ export class JobInterview {
     if (!this.matchCurrent) throw new Error('请先更新岗位匹配');
     const ranked = this.matches.filter(row => row.requirement.kind === 'task')
       .sort((a, b) => Number(b.state === 'direct') - Number(a.state === 'direct'));
-    const ids = new Set(ranked.flatMap(row => row.cards));
+    let ids = new Set(ranked.flatMap(row => row.cards));
+    // 任务类要求没有引用时先退到全部要求的引用，再退到全部已确认事实：
+    // 已确认证据存在时，简历要点入口不应报“没有可用的已确认事实”。
+    if (!ids.size) ids = new Set(this.matches.flatMap(row => row.cards));
     const facts = this.store.list().filter(card => card.status === 'confirmed');
+    if (!ids.size) ids = new Set(facts.map(card => card.id));
     return [...ids].flatMap(id => {
       const card = facts.find(card => card.id === id);
       return card ? [{text: card.fact, evidenceId: card.evidence_id, version: card.version}] : [];

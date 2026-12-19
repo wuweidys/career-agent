@@ -50,7 +50,7 @@ node src/web.ts
 | `node src/web.ts --real` | 使用通义千问（百炼）真实模型，需先设置环境变量 `DASHSCOPE_API_KEY` |
 | `CAREER_AGENT_REAL=1 node src/web.ts` | 等价于 `--real`，适合平台只方便配置环境变量时使用 |
 | `CAREER_AGENT_PORT=4321 node src/web.ts` | 指定端口（1024–65535） |
-| `npm test` | 运行全部测试（30 项，含 8 项 Web 端到端流程测试） |
+| `npm test` | 运行全部测试（39 项，含 9 项 Web 端到端流程测试） |
 
 > 离线模式页面顶部会明确标注「离线模拟」，AI 分析、提问与匹配由本地规则模拟，仅用于演示流程，不代表真实模型效果。真实模式使用**你自己的** `DASHSCOPE_API_KEY` 与额度，首次提交前会要求确认发送脱敏文本。
 
@@ -103,7 +103,7 @@ node src/web.ts
 - **数据**：内置 `node:sqlite`（`DatabaseSync`），默认内存库；`--save` 落盘到 `data/web.sqlite`。
 - **会话隔离**：每个浏览器通过 HttpOnly cookie `ca_sid` 绑定独立 `Session`（访谈、简历草稿、档案、PDF 暂存），按闲置时间与数量上限自动清理，支持公网多人同时访问。
 - **模型接入**：`src/tasks.ts` 定义任务契约，`src/qwen.ts` 对接百炼，`src/job-mock.ts` 提供离线规则模拟；`--real` 模式下有调用账本与预算拦截。
-- **测试**：`node --test tests/*.test.ts`，覆盖证据版本规则、离线分支、预算拦截，以及通过真实启动服务完成的 8 项 Web 端到端流程测试（含多访客会话隔离）。
+- **测试**：`node --test tests/*.test.ts`，覆盖证据版本规则、离线分支、预算拦截、程序侧证据监管与改写忠实度，以及通过真实启动服务完成的 9 项 Web 端到端测试（含多访客会话隔离、真实模式桩复现 4B 违规输出）；共 39 项。
 
 主要源码：
 
@@ -114,6 +114,7 @@ node src/web.ts
 | `src/job.ts` | 岗位匹配与访谈状态机（要求状态、提问上限、否认/停止规则） |
 | `src/store.ts` | 证据版本库：确认、拒绝、更正、引用草稿、简历要点 |
 | `src/tasks.ts` / `src/qwen.ts` / `src/job-mock.ts` | 模型任务契约、百炼调用、离线模拟 |
+| `src/evidence-guard.ts` | 证据—要求对应监管与改写忠实度检查（纯文本规则，程序侧降级/拦截） |
 | `src/pdf.ts` / `src/extract.ts` | PDF 文本提取、事实抽取 |
 | `src/cli.ts` | 阶段 1 的命令行练习入口 |
 
@@ -122,6 +123,7 @@ node src/web.ts
 - [V5.0 前端升级记录](docs/V5.0_前端升级记录.md)：页面映射、原型落地与调整对照、验证记录
 - [部署上线：离线模拟版在线 Demo](docs/部署上线_免费平台.md)：Render / Zeabur 免费平台部署、会话隔离与环境变量说明
 - [V5.0 JD 模式现状与交互原型说明](docs/V5.0_JD模式现状与交互原型说明.md)：JD 流程真实状态机与功能边界
+- [V5.1 未解决问题修复记录](docs/V5.1_未解决问题修复记录.md)：追问动作约束、证据监管、改写忠实度与简历入口回退的改动与验证边界
 - [产品上下文](docs/PRODUCT_CONTEXT.md) · [体验规范](docs/UX_SPEC.md) · [AI 系统设计](docs/AI_SYSTEM_V2.md) · [决策记录](docs/DECISIONS.md)
 - [阶段 1 运行记录](eval/PHASE1_RUN.md) · [阶段 2 运行记录](eval/PHASE2_RUN.md) · [评测协议](eval/EVAL_PROTOCOL.md)
 
@@ -130,9 +132,14 @@ node src/web.ts
 - **会话不持久**：默认使用内存会话与内存数据库，服务重启或免费平台休眠后当前会话清空；`--save` 面向本机练习设计，按浏览器 cookie 隔离。
 - **公网版默认离线模拟**：在线 Demo 不调用真实大模型；真实模式需自备 `DASHSCOPE_API_KEY`，公网开放前需自行评估额度与限流。
 - **离线模式效果有限**：离线模拟基于词句重合的规则匹配，不能用来衡量真实模型的岗位理解；真实模式需自备 `DASHSCOPE_API_KEY`。
+- **程序监管是保守校验**：证据监管只能拦下文字层面看不出关联的引用（降级为待挖掘）与超出证据的改写，不等于语义判断已正确；已在本地 Qwen3-4B 复测一个合成岗位追问场景，尚未重跑全部 15 组或在 qwen-plus 上复测。
 - **未实现**：登录、云同步、多岗位历史、简历导出（Word/PDF）、匹配百分比、OCR 扫描件识别。
 - 移动端已适配 390px 宽度，但产品主要面向桌面浏览器使用。
 
 ## License
 
 [MIT](LICENSE)
+
+## 用户研究
+
+[研究模式与复现命令](research/README.md) · [追问复测记录](research/复测记录.md) · [测试执行单](research/执行单.md)。默认服务不启用研究统计，真人结果待采集。

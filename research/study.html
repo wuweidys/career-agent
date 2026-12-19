@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Career Agent · 可用性研究</title>
+<style>
+*{box-sizing:border-box}body{margin:30px auto;width:min(94%,1050px);font:15px/1.65 "Microsoft YaHei",sans-serif;background:#f5f6f2;color:#183f38}section,form{border-radius:16px;background:white;padding:22px;margin:15px 0}h1,h2,p{margin:5px 0}h2{font-size:18px}button,input,select{background:white;color:inherit;border:1px solid #bed2cc;font:inherit;border-radius:8px;padding:7px}button{cursor:pointer;background:#145543;color:white;margin:6px 4px 0 0}#fields,#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}label>*{display:block;width:100%}small{color:#557268}article{background:#e8f3ee;border-radius:10px;padding:14px}strong{display:block;font-size:21px}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #dce6e0}#log{overflow:auto}details{margin:12px 0}summary{cursor:pointer;font-weight:bold}
+</style>
+<small>CAREER AGENT　/　用户研究工作台</small><h1>访谈有没有挖出新证据？</h1>
+<p>仅用于获得同意的真人测试。每人每轮一次，使用全新浏览器会话。模拟演示与自动测试不录入。无联网请求，记录只保留在当前页面，关闭前请导出。</p>
+<section><h2>01　主持人脚本</h2>
+<p>“今天测试的是产品，你可以随时停止。只使用脱敏经历。我们只记录行为次数、用时和是否解决问题，不录音，不收集简历原文。你同意参加吗？”</p>
+<details open><summary>任务与判定</summary>
+<p>先让参与者自己保留一份原始经历作为对照。探索组请从一次课程或社团经历中选择一个方向，找到一条本人做过的事并确认。目标组请带一份岗位描述，判断一项要求是否有经历支持，生成并核对一条简历要点。全程先观察，不告诉用户点哪里。超过 10 分钟未完成，记未完成。</p>
+<p>完成访谈指至少回答一轮并处理候选或主动结束。有效新增证据需同时满足原描述未体现、本人明确确认、与所选职业方向有关，重复事实只算一次。参与者自己复述来源，研究员对照原描述。缺一项不计。</p>
+<p>逐条检查最终简历要点。任何工具、数字、角色或结果找不到已确认来源，该句记作无依据。仅复制不算采纳，须本人表示愿用于投递。最后问“哪一步你最想退出？哪条信息是原来没写的？哪些词你不敢发给 HR？”</p></details></section>
+<form id="study"><h2>02　记录一次任务</h2><div id="fields"></div>
+<label><input type="checkbox" style="display:inline;width:auto" required> 已征得同意，且本条为真实用户使用真实模型的记录</label><button>记入本轮</button><button type="button" id="undo">撤回最后一条</button>
+</form>
+<section><h2>03　分组比较</h2><label>查看范围<select id="filter"><option>全部</option><option>探索</option><option>目标</option></select></label>
+<div id="summary"></div><small>比例展示分子与分母，— 表示无可用分母。小样本只用于发现问题。完成访谈者中的新增率应与全体开始者中的新增率一起看，避免漏掉中途退出者。</small>
+<div id="log"></div><button id="save">导出 CSV</button><label>恢复本工具导出的记录（替换当前列表）<input type="file" id="restore" accept=".csv"></label></section>
+<section><h2>04　服务端行为计数</h2><p>选择 data/study 目录中的单次研究 JSON。只显示匿名次数与会话数，不合并到真人反馈。各事件独立计数，无法推断先后顺序。</p><input id="events" type="file" accept=".json"><pre id="counts"></pre></section>
+<script>
+const $=s=>document.getElementById(s)
+const schema=[['轮次',['基线','复测']],['任务',['探索','目标']],['独立完成',['否','是']],['访谈完成',['否','是']],['有效新增条数'],['确认条数'],['拒绝条数'],['生成要点数'],['无依据要点数'],['愿采纳要点数'],['用时（秒）'],['主要卡点',['无','入口','输入','等待','追问','确认证据','匹配','生成','其他']]]
+const names=schema.map(x=>x[0]);let rows=[]
+const controls=schema.map(([name,opts])=>{
+ const label=document.createElement('label');label.textContent=name
+ const el=document.createElement(opts?'select':'input')
+ if(opts){el.add(new Option('请选择',''));opts.forEach(o=>el.add(new Option(o,o)))}
+ else{el.type='number';el.min=name==='用时（秒）'?1:0;el.max=36000}
+ el.required=true;label.append(el);$('fields').append(label);return el
+})
+function valid(r){
+ return r.length===schema.length&&schema.every(([,opts],i)=>opts?opts.includes(r[i]):/^\d{1,5}$/.test(r[i])&&+r[i]<=36000)&&+r[10]>0&&+r[4]<=+r[5]&&+r[8]<=+r[7]&&+r[9]<=+r[7]
+}
+function render(){
+ const list=rows.filter(r=>$('filter').value==='全部'||r[1]===$('filter').value)
+ $('summary').innerHTML=['基线','复测'].map(group=>{
+ const a=list.filter(r=>r[0]===group),b=a.filter(r=>r[3]==='是'),sum=i=>a.reduce((s,r)=>s+Number(r[i]),0),ratio=(x,y)=>y?(100*x/y).toFixed(0)+'%（'+x+'/'+y+'）':'—'
+ const ts=a.map(r=>+r[10]).sort((x,y)=>x-y),n=a.length
+ return '<article><strong>'+group+' · '+n+' 人</strong>'+[
+ ['独立完成',ratio(a.filter(r=>r[2]==='是').length,n)],['访谈完成',ratio(b.length,n)],['新增率 · 完成访谈者',ratio(b.filter(r=>+r[4]>0).length,b.length)],['新增率 · 全体',ratio(a.filter(r=>+r[4]>0).length,n)],['人均新增',n?(sum(4)/n).toFixed(2):'—'],['确认率',ratio(sum(5),sum(5)+sum(6))],['无依据率',ratio(sum(8),sum(7))],['采纳率',ratio(sum(9),sum(7))],['中位用时',n?(ts[Math.floor((n-1)/2)]+ts[Math.floor(n/2)])/2+' 秒':'—']].map(x=>x.join('　')).join('<br>')+'</article>'
+ }).join('')
+ $('log').innerHTML='<table>'+[names,...list].map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>'
+}
+$('study').onsubmit=e=>{e.preventDefault();const r=controls.map(x=>x.value);if(!valid(r))return alert('新增不能超过确认，采纳及无依据不能超过生成数。');rows.push(r);e.target.reset();render()}
+$('filter').onchange=render;$('undo').onclick=()=>{rows.pop();render()}
+$('save').onclick=()=>{const a=document.createElement('a');a.download='匿名任务记录.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+[names,...rows].map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('restore').onchange=async e=>{const [head,...data]=(await e.target.files[0].text()).trim().split(/\r?\n/),a=data.map(l=>l.split(','));if(head!==names.join(',')||!a.every(valid))return alert('格式错误');if(rows.length&&!confirm('替换当前记录？'))return;rows=a;render()}
+$('events').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());$('counts').textContent=d.mode+'　事件 / 次数 / 会话数\n'+Object.entries(d.counts).map(([k,v])=>[k,v.events,v.sessions].join('　')).join('\n')}catch{$('counts').textContent='文件解析失败'}}
+render()
+</script></html>

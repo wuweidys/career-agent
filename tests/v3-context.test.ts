@@ -41,6 +41,8 @@ test('模拟传输捕获四项真实请求：提示版本、字段、相关证�
   assert.deepEqual((contexts[2].confirmed as {id:number}[]).map(c=>c.id),[1,2]);
   assert.deepEqual((contexts[3].confirmed as {id:number}[]).map(c=>c.id),[1]);
   assert.equal(contexts[3].previousQuestion,null);
+  assert.equal(contexts[3].previousError,null);
+  assert.equal(contexts[4].previousError,null);
   assert.equal(contexts[4].previousQuestion,question);
   assert.equal(contexts[4].latestAnswer,'是我做的');
   assert.equal(contexts[4].previousTarget,1);

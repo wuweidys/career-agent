@@ -10,6 +10,7 @@ import { JobInterview, exploreCareers } from './job.ts';
 import { mockJob } from './job-mock.ts';
 import { qwenModel } from './qwen.ts';
 import { runTask } from './tasks.ts';
+import { rewriteProblems } from './evidence-guard.ts';
 import { styles, clientScript } from './ui.ts';
 
 const real = process.argv.includes('--real') || process.env.CAREER_AGENT_REAL === '1';
@@ -50,6 +51,8 @@ type Session = {
   interviewCardIds: number[];
   // 简历核对失败时保留用户刚输入的文本，避免整页重渲染后丢失。
   resumeEditAttempt: {id:number; text:string} | null;
+  // AI 改写被忠实度检查拦下时，在简历页给出一次性提示。
+  resumeNotice: string | null;
   // /job/start 在新建岗位前失败时，错误页仍展示输入表单与已填草稿。
   jobEntryError: boolean;
   // PDF 确认失败时保留用户刚编辑的页面文本。
@@ -69,7 +72,7 @@ function newSession(id: string): Session {
   return {
     id, store: new EvidenceStore(db, { user: `session:${id}`, session: 'practice' }),
     job: null, mode: 'explore', jobDraft: { jd: '', experience: '' }, directionTitle: '',
-    transcript: [], exploration: null, interviewCardIds: [], resumeEditAttempt: null,
+    transcript: [], exploration: null, interviewCardIds: [], resumeEditAttempt: null, resumeNotice: null,
     jobEntryError: false, pdfEdits: null, running: false, imported: null, lastSeen: Date.now(),
   };
 }
@@ -214,6 +217,7 @@ function page(error = '', input = '', section = '/home', view = '') {
   const html = layout(body, error, section);
   const session = ss();
   session.resumeEditAttempt = null;
+  session.resumeNotice = null;
   session.jobEntryError = false;
   session.pdfEdits = null;
   return html;
@@ -526,7 +530,7 @@ function renderJobMatch(view = '') {
 
 // ---------- 简历工作台 ----------
 function renderResume() {
-  const { job, mode, store, resumeEditAttempt } = ss();
+  const { job, mode, store, resumeEditAttempt, resumeNotice } = ss();
   const crumb = '<a class="crumb" href="/job">← 返回岗位匹配</a>';
   const head = `<p class="eyebrow">RESUME BULLET STUDIO</p><h1 class="h1">按岗位整理已确认事实</h1>
   <p class="lead">这些是有证据来源的简历要点草稿，你可以编辑后重新核对，再复制到自己的简历中。</p>`;
@@ -579,7 +583,9 @@ function renderResume() {
         ${remaining ? `<p class="tiny mt" style="margin-bottom:0">还有 ${remaining} 条待复核或来源已失效，未包含在上面的文本中。</p>` : ''}`
       : `<p class="muted" style="margin:0">还没有已核对的要点。修改后的要点需要先点「保存修改」，再点「核对无误」，且新增数字能追溯到来源证据，才会出现在可复制文本中。</p><p class="tiny mt" style="margin-bottom:0">没有 Word / PDF 导出功能</p>`}
   </div>`;
-  return `${crumb}${head}
+  const noCitations = !job.matches.some(row => row.cards.length);
+  const notices = `${resumeNotice ? `<div class="notice mb">${escape(resumeNotice)}</div>` : ''}${noCitations ? '<div class="notice mb">岗位匹配报告暂未引用已确认证据，下面先列出你的全部已确认事实，请自行核对与岗位的相关性后再使用。</div>' : ''}`;
+  return `${crumb}${head}${notices}
   <div class="subtle mb"><div class="label">基于已确认的职业证据 · 每条要点绑定证据版本</div><p class="fact" style="margin:0">${escape(job.jd.slice(0, 120))}${job.jd.length > 120 ? '…' : ''}</p></div>
   <h3 style="margin-top:0">简历要点</h3>${cards}${tailor}${copyCard}
   <p class="mt"><a class="link" href="/job">← 返回岗位匹配</a></p>`;
@@ -901,7 +907,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         if (session.mode !== 'job' || !session.job) throw new Error('请先开始一个目标岗位的匹配');
         if (!session.job.matchCurrent) throw new Error('请先更新岗位匹配');
         const bullets = session.job.resume();
-        if (!bullets.length) throw new Error('当前岗位还没有可用的已确认事实。先通过访谈或档案确认相关证据。');
+        if (!bullets.length) throw new Error('还没有已确认的事实。先通过访谈或职业档案确认证据，再来整理简历要点。');
         session.store.resumeLines(session.job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
         res.writeHead(303, { Location: '/resume' }).end();
         return;
@@ -936,12 +942,18 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         }
         session.store.resumeLines(session.job.sessionId, bullets.map(bullet => ({ evidenceId: bullet.evidenceId, version: bullet.version })));
         const rows = session.store.resumeLines(session.job.sessionId, []) as Array<Record<string, any>>;
+        let skipped = 0;
         for (const line of output.lines) {
           const card = confirmedCards.find(item => item.id === line.id);
           const row = rows.find(item => item.evidence_id === card?.evidence_id && item.version === card?.version);
           if (!row || row.status !== 'confirmed' || row.text === line.text.trim()) continue;
+          // 程序侧忠实度检查：改写出现来源没有的数字或效果结论时，整条不采用，保留原要点。
+          if (rewriteProblems(card.fact, line.text.trim()).length) { skipped++; continue; }
           session.store.editLine(session.job.sessionId, Number(row.id), Number(row.revision), line.text.trim(), false);
         }
+        session.resumeNotice = skipped
+          ? `有 ${skipped} 条 AI 改写加入了证据未支持的数字或效果结论，已保留原要点，未采用该改写。`
+          : null;
         res.writeHead(303, { Location: '/resume' }).end();
         return;
       }
